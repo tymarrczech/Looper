@@ -27,9 +27,8 @@
       floor: 1, maxFloor: 1, bestFloor: 1, prog: 0, streak: 0, runTime: 0,
       train: zero(SK.TRAIN), tree: [], inf: {}, treeV: SK.tree.V, mastery, soul: zero(SK.SOUL),
       eq, inv: [], nextId: 2, craftPity: 0, contracts: [],
-      arena: { rating: 1000, best: 1000, w: 0, l: 0, tix: SK.BAL.arenaTix, tixT: 0, season: 0, seed: 1 },
       stats: { kills: 0, items: 0, bosses: 0, deaths: 0, time: 0, best: 0, forged: 0 },
-      set: { push: true, sfx: true, vol: 0.6, shake: true, fx: true, filter: -1, autoEquip: false, autoTrain: false, s0: true, s1: true, s2: true, protect: false, buy: 1 }
+      set: { push: true, sfx: true, vol: 0.6, shake: true, fx: true, filter: -1, autoEquip: false, autoTrain: false, s0: true, s1: true, s2: true, protect: false, buy: 1, speed: 1 }
     };
   };
 
@@ -87,6 +86,7 @@
     s.lvl = int(s.lvl, 1, 1e9, 1); s.maxLvl = Math.max(s.lvl, int(s.maxLvl, 1, 1e9, 1));
     s.maxFloor = int(s.maxFloor, 1, 1e9, 1); s.floor = int(s.floor, 1, s.maxFloor, 1); s.bestFloor = Math.max(s.maxFloor, int(s.bestFloor, 1, 1e9, 1));
     for (const o of [s.train, s.soul]) for (const k in o) o[k] = int(o[k], 0, 1e6, 0);
+    for (const k in SK.TRAIN) if (SK.TRAIN[k].max) s.train[k] = Math.min(s.train[k], SK.TRAIN[k].max);
     for (const k in SK.SOUL) s.soul[k] = Math.min(s.soul[k], SK.SOUL[k].max);
     for (const k in s.mastery) { s.mastery[k].l = int(s.mastery[k].l, 0, 1e4, 0); s.mastery[k].x = Math.max(0, s.mastery[k].x); }
     /* strom: jen platné a propojené uzly, za které hráč opravdu má body */
@@ -97,9 +97,9 @@
     const used = own.size + Object.values(s.inf).reduce((a, b) => a + b, 0), all = new Set([...own, ...Object.keys(s.inf).map(Number)]);
     if (used > Save.points(s) || !T.connected(all, start)) { own = new Set(); s.inf = {}; }
     s.tree = [...own];
-    const a = s.arena; a.rating = int(a.rating, 0, 1e7, 1000); a.best = Math.max(a.rating, int(a.best, 0, 1e7, 1000)); a.tix = int(a.tix, 0, SK.BAL.arenaTix, 0); a.seed = int(a.seed, 1, 1e9, 1);
     s.set.vol = SK.clamp(s.set.vol, 0, 1); s.set.filter = int(s.set.filter, -1, 2, -1);
     if (![1, 10, 0].includes(s.set.buy)) s.set.buy = 1;
+    s.set.speed = int(s.set.speed, 1, 3, 1);
     return s;
   };
   Save.points = (s) => s.maxLvl - 1 + Math.floor((s.bestFloor - 1) / 10) + 2 * s.rebirths;

@@ -8,7 +8,7 @@
   /* běhový stav, neukládá se */
   const R = (S.R = {});
   function resetRun() {
-    Object.assign(R, { hp: 1, mp: 60, enemies: [], walk: 0.8, dead: 0, atkT: 0, bossT: 0, retry: 0, need: B.perFloor, cd: [0, 0, 0], buffs: [], sh: 0, shT: 0, minion: null, undyingT: 0, tickT: 0, duel: null, gcd: 0 });
+    Object.assign(R, { hp: 1, mp: 60, enemies: [], walk: 0.8, dead: 0, atkT: 0, bossT: 0, retry: 0, need: B.perFloor, cd: [0, 0, 0], buffs: [], ramp: 0, rampT: 0, vol: 0, sh: 0, shT: 0, minion: null, undyingT: 0, tickT: 0, gcd: 0 });
   }
   S.init = function (state) {
     st = S.st = state; own = new Set(st.tree); stats = null; resetRun(); S.recalc(); R.hp = stats.hp; R.mp = stats.mp; R.need = S.need(st.floor);
@@ -34,15 +34,17 @@
     }
     for (const i of own) { const n = TR.nodes[i]; if (n.k) k[n.k] = true; for (const s in n.s) a[s] += n.s[s]; }
     for (const i in st.inf) { const n = TR.nodes[i]; for (const s in n.s) a[s] += n.s[s] * st.inf[i]; }
+    for (const q in SK.TRAIN) { const d = SK.TRAIN[q]; if (d.st) a[d.st] += d.v * st.train[q]; }
     const m = st.mastery, s = st.soul, L = st.lvl, o = { k };
     if (k.titan) { a.hp += 40; a.as -= 15; } if (k.glass) a.atk += 60; if (k.archmage) a.skill += 80; if (k.sniper) { a.critd += 70; a.as -= 18; }
-    if (k.pack) a.splash += 45; if (k.shadow) a.dodge += 18; if (k.steadfast) { a.def += 15; a.critd -= 20; } if (k.plague) { a.dot += 100; a.critd -= 40; }
+    if (k.pack) a.splash += 45; if (k.shadow) a.dodge += 18; if (k.steadfast) { a.def += 15; a.critd -= 20; } if (k.plague) { a.dot += 100; a.critd -= 40; } if (k.fingers) { a.gold += 60; a.drop += 25; a.atk -= 10; }
     let hpM = c.hpM; if (k.berserk) hpM *= 0.85; if (k.glass) hpM *= 0.6; if (k.shadow) hpM *= 0.8;
     o.hp = (75 + 8 * L + fh) * SK.grow(1.012, L - 1) * (1 + a.hp / 100) * trainMult(st.train.hp) * (1 + 0.15 * s.life) * (1 + 0.01 * st.soulsTotal) * hpM;
     o.atk = (6 + 1.2 * L + fa) * SK.grow(1.012, L - 1) * (1 + a.atk / 100) * trainMult(st.train.atk) * (1 + 0.01 * m.kill.l) * (1 + 0.15 * s.might) * (1 + 0.02 * st.soulsTotal) * c.atkM;
     if (k.colossus) o.atk += o.hp * 0.04;
+    if (k.bulwark) o.atk *= 1 + Math.min(75, a.def) / 100;
     o.crit = Math.min(100, a.crit);
-    o.critd = Math.max(110, 150 + a.critd + Math.max(0, a.crit - 100) * 2 + 2 * m.crit.l + 3 * st.train.critd);
+    o.critd = Math.max(110, 150 + a.critd + Math.max(0, a.crit - 100) * 2 + 2 * m.crit.l);
     o.as = SK.clamp(c.as * (1 + a.as / 100), 0.3, B.maxAs);
     o.def = Math.min(k.steadfast ? 85 : 75, a.def); o.dodge = Math.min(60, a.dodge);
     o.ls = a.ls * (k.pact ? 2 : 1); o.regen = k.pact ? 0 : 0.3 + a.regen;
@@ -96,6 +98,7 @@
       const max = Math.min(st.floor < 3 ? 1 : st.floor < 6 ? 2 : 3, Math.max(1, left - (inf.type === 'elite' ? 1 : 0))), n = SK.irnd(1, max);
       R.enemies = []; for (let i = 0; i < n; i++) R.enemies.push(mkEnemy('mob', n));
     }
+    if (stats.k.bastion && R.enemies[0].kind !== 'mob' && R.enemies[0].kind !== 'chest') { R.sh = Math.max(R.sh, stats.hp * 0.4); R.shT = 15; }
     SK.emit('spawn', { list: R.enemies });
   }
   function goFloor(f, keep) {
@@ -104,11 +107,11 @@
     SK.emit('floor', { zoneChanged: SK.floorInfo(f).zone !== z }); S.dirty = true;
   }
   S.gotoFloor = function (f) {
-    f = Math.floor(f); if (f < 1 || f > st.maxFloor || f === st.floor || R.dead > 0 || R.duel) return false;
+    f = Math.floor(f); if (f < 1 || f > st.maxFloor || f === st.floor || R.dead > 0) return false;
     if (f < st.floor) st.set.push = false; // hráč se chce vrátit a farmit
     R.retry = 0; goFloor(f); return true;
   };
-  S.setPush = function (on) { st.set.push = on; R.retry = 0; S.dirty = true; if (on && st.floor < st.maxFloor && R.dead <= 0 && !R.duel) goFloor(st.floor + 1); };
+  S.setPush = function (on) { st.set.push = on; R.retry = 0; S.dirty = true; if (on && st.floor < st.maxFloor && R.dead <= 0) goFloor(st.floor + 1); };
   function clearFloor() {
     const f = st.floor, inf = SK.floorInfo(f); track('floor', 1);
     if (f === st.maxFloor) {
@@ -119,7 +122,6 @@
     if (st.set.push && st.floor < st.maxFloor) { if (R.retry > 0) { R.retry--; goFloor(f); } else goFloor(f + 1); } else goFloor(f);
   }
   function defeat(why) {
-    if (R.duel) return S.duelEnd(false);
     st.stats.deaths++; st.streak = 0; SK.emit('defeat', { why });
     R.enemies = []; R.dead = why === 'time' ? 1 : 2; R.retry = 4; clearFx();
   }
@@ -132,8 +134,8 @@
     const boss = e.kind === 'boss';
     if (boss || e.kind === 'elite') d *= boss ? stats.boss : 1;
     if (stats.k.execute && boss && e.hp < e.max * 0.3) d *= 1.4;
-    d *= 1 - e.def / 100; e.hp -= d; if (d > st.stats.best && !R.duel) st.stats.best = d;
-    if (stats.k.execute && !boss && e.kind !== 'duel' && e.hp > 0 && e.hp < e.max * 0.15) e.hp = 0;
+    d *= 1 - e.def / 100; e.hp -= d; if (d > st.stats.best ) st.stats.best = d;
+    if (stats.k.execute && !boss && e.hp > 0 && e.hp < e.max * 0.15) e.hp = 0;
     SK.emit('hit', Object.assign({ e, d }, info)); if (e.hp <= 0) kill(e);
   }
   function heal(h) {
@@ -145,14 +147,17 @@
     if (e.dodge && Math.random() * 100 < e.dodge) { SK.emit('miss', { e }); return; }
     const k = stats.k; let d = stats.atk * mult * (1 + buff('atk') / 100) * (k.gambler ? SK.rnd(0.3, 2.1) : SK.rnd(0.92, 1.08)), crit = false;
     if (k.berserk) d *= 1 + 0.6 * (1 - R.hp / stats.hp);
+    if (k.rampage) d *= 1 + 0.03 * R.ramp; if (k.zeal && R.hp >= stats.hp * 0.95) d *= 1.3; if (k.patience) d *= 1 + Math.min(0.4, e.life * 0.03);
+    if (k.assassin && !e.struck && src !== 'splash') sure = true; e.struck = true;
     if (src === 'auto' && k.archmage) d *= 0.75;
-    if (sure || (src !== 'splash' && Math.random() * 100 < stats.crit + buff('crit'))) { crit = true; d *= (stats.critd + buff('critd')) / 100; track('crit', 1); mastery('crit', 1); }
+    if (sure || (src !== 'splash' && Math.random() * 100 < stats.crit + buff('crit') + (k.cataclysm && src === 'skill' ? 30 : 0))) { crit = true; d *= (stats.critd + buff('critd')) / 100; track('crit', 1); mastery('crit', 1); }
     if (stats.ls && src !== 'splash') heal(stats.hp * (stats.ls / 100) * (crit ? 1.5 : 1));
     lose(e, d, { crit, src });
   }
   function strike(mult) {
     const l = alive(); if (!l.length) return;
-    const tg = l[0]; SK.emit('swing', { tg }); damage(tg, mult, 'auto');
+    const tg = l[0]; SK.emit('swing', { tg }); if (stats.k.volley && ++R.vol >= 5) { R.vol = 0; for (const o of l) damage(o, mult * 1.6, 'auto'); return; }
+    damage(tg, mult, 'auto');
     if (stats.splash > 0) for (const o of l) if (o !== tg) damage(o, mult * stats.splash, 'splash');
   }
   /* schopnosti se sesílají samy; vypínač na tlačítku jen říká, že se má šetřit mana */
@@ -167,9 +172,9 @@
   }
   function cast(i) {
     const q = S.cls().skills[i], l = alive();
-    R.mp -= S.skillCost(q); R.cd[i] = q.cd * stats.cdr; R.gcd = 0.45; track('skill', 1); SK.emit('skill', { i, q });
+    R.mp -= S.skillCost(q); R.cd[i] = q.cd * stats.cdr; R.gcd = 0.45; if (stats.k.echo && Math.random() < 0.25) R.cd[i] = 0.5; track('skill', 1); SK.emit('skill', { i, q });
     if (q.t === 'hit') {
-      for (const e of q.all ? l : [l[0]]) { if (q.stun) e.stun = q.stun * (e.kind === 'boss' || e.kind === 'duel' ? 0.5 : 1); if (q.dot) e.dots.push({ d: q.dot * stats.dot * stats.skill, t: 4 }); damage(e, q.m * stats.skill, 'skill', !!q.crit); }
+      for (const e of q.all ? l : [l[0]]) { if (q.stun) e.stun = q.stun * (e.kind === 'boss' ? 0.5 : 1); if (q.dot) e.dots.push({ d: q.dot * stats.dot * stats.skill, t: 4 }); damage(e, q.m * stats.skill, 'skill', !!q.crit); }
       if (q.heal) { heal(stats.hp * q.heal / 100); SK.emit('heal', { h: stats.hp * q.heal / 100 }); }
     } else if (q.t === 'dot') { for (const e of q.all ? l : [l[0]]) e.dots.push({ d: q.m * stats.dot * stats.skill, t: q.s }); }
     else if (q.t === 'buff') R.buffs.push({ b: q.b, t: q.s, i });
@@ -183,8 +188,8 @@
   }
   S.streakBonus = () => Math.min(0.5, st.streak * 0.0005);
   function kill(e) {
-    if (e.kind === 'duel') return S.duelEnd(true);
-    st.stats.kills++; st.streak++;
+    st.stats.kills++; st.streak++; if (stats.k.rampage) { R.ramp = Math.min(10, R.ramp + 1); R.rampT = 8; } if (stats.k.reaper) heal(stats.hp * 0.04);
+    if (stats.k.epidemic && e.dots.length) for (const o of alive()) o.dots.push(...e.dots.map((q) => ({ d: q.d, t: Math.max(3, q.t) })));
     const g = e.gold * stats.gold * (1 + S.streakBonus()) * SK.rnd(0.9, 1.1); st.gold += g;
     track('kill', 1); mastery('kill', 1); if (e.kind === 'boss') { st.stats.bosses++; mastery('boss', 1); }
     SK.emit('kill', { e, gold: g }); S.addXp(e.xp * stats.xp);
@@ -203,7 +208,7 @@
     st.xp += x; let up = 0;
     while (st.xp >= S.xpNeed(st.lvl) && up < 5000) { st.xp -= S.xpNeed(st.lvl); st.lvl++; up++; }
     if (!up) return 0; if (st.lvl > st.maxLvl) st.maxLvl = st.lvl;
-    S.recalc(); if (!R.duel) { R.hp = stats.hp; R.mp = stats.mp; } if (!quiet) SK.emit('level', { lvl: st.lvl }); return up;
+    S.recalc(); R.hp = stats.hp; R.mp = stats.mp; if (!quiet) SK.emit('level', { lvl: st.lvl }); return up;
   };
   function hurt(e, d) {
     if (Math.random() * 100 < Math.min(75, stats.dodge + buff('dodge'))) { SK.emit('dodge'); return false; }
@@ -218,26 +223,25 @@
   function step(dt) {
     st.stats.time += dt; st.runTime += dt;
     for (let i = 0; i < 3; i++) if (R.cd[i] > 0) R.cd[i] -= dt;
-    if (R.gcd > 0) R.gcd -= dt; if (R.undyingT > 0) R.undyingT -= dt;
+    if (R.rampT > 0 && (R.rampT -= dt) <= 0) R.ramp = 0; if (R.gcd > 0) R.gcd -= dt; if (R.undyingT > 0) R.undyingT -= dt;
     if (R.shT > 0 && (R.shT -= dt) <= 0) R.sh = 0;
     for (const b of R.buffs) b.t -= dt; if (R.buffs.length) R.buffs = R.buffs.filter((b) => b.t > 0);
     R.mp = Math.min(stats.mp, R.mp + stats.mpr * dt);
     if (R.dead > 0) { R.dead -= dt; if (R.dead <= 0) { R.hp = stats.hp; goFloor(Math.max(1, st.floor - 1)); } return; }
     if (stats.regen) R.hp = Math.min(stats.hp, R.hp + (stats.hp * stats.regen / 100) * dt);
     if (R.walk > 0) {
-      if (!R.duel) R.hp = Math.min(stats.hp, R.hp + stats.hp * 0.05 * dt);
-      R.walk -= dt; if (R.walk <= 0) { R.atkT = 0.15; if (!R.duel) spawn(); } return;
+      R.hp = Math.min(stats.hp, R.hp + stats.hp * 0.05 * dt);
+      R.walk -= dt; if (R.walk <= 0) { R.atkT = 0.15; spawn(); } return;
     }
-    const D = R.duel;
-    autoSkills(); if (R.walk > 0 || R.dead > 0 || R.duel !== D) return;
+    autoSkills(); if (R.walk > 0 || R.dead > 0) return;
     R.atkT -= dt * (1 + buff('as') / 100);
-    if (R.atkT <= 0) { R.atkT += 1 / stats.as; strike(1); if (stats.k.double && Math.random() < 0.22 && R.walk <= 0 && R.duel === D) strike(1); if (R.walk > 0 || R.duel !== D) return; }
+    if (R.atkT <= 0) { R.atkT += 1 / stats.as; strike(1); if (stats.k.double && Math.random() < 0.22 && R.walk <= 0) strike(1); if (R.walk > 0) return; }
     /* poškození v čase a přisluhovači tikají po půl vteřině */
     R.tickT -= dt;
     if (R.tickT <= 0) {
       R.tickT += 0.5;
-      for (const e of alive()) { if (!e.dots.length) continue; let s = 0; for (const q of e.dots) { s += q.d; q.t -= 0.5; } e.dots = e.dots.filter((q) => q.t > 0); lose(e, stats.atk * s * 0.5 * (1 + buff('atk') / 100), { src: 'dot' }); if (R.walk > 0 || R.duel !== D) return; }
-      if (R.minion) { const l = alive(); if (l.length) lose(l[0], stats.atk * R.minion.m * 0.5 * (1 + buff('atk') / 100), { src: 'minion' }); if (R.minion && (R.minion.t -= 0.5) <= 0) R.minion = null; if (R.walk > 0 || R.duel !== D) return; }
+      for (const e of alive()) { if (!e.dots.length) continue; let s = 0; for (const q of e.dots) { s += q.d; q.t -= 0.5; } e.dots = e.dots.filter((q) => q.t > 0); lose(e, stats.atk * s * 0.5 * (1 + buff('atk') / 100), { src: 'dot' }); if (R.walk > 0) return; }
+      if (R.minion) { const l = alive(); if (l.length) lose(l[0], stats.atk * R.minion.m * 0.5 * (1 + buff('atk') / 100), { src: 'minion' }); if (R.minion && (R.minion.t -= 0.5) <= 0) R.minion = null; if (R.walk > 0) return; }
     }
     for (const e of R.enemies) {
       if (e.hp <= 0) continue; e.life += dt;
@@ -245,31 +249,16 @@
       if (e.stun > 0) { e.stun -= dt; continue; }
       e.t -= dt;
       if (e.t <= 0) {
-        if (e.kind === 'duel') { e.t += 1 / e.as; const big = (e.n = (e.n || 0) + 1) % 5 === 0, cr = Math.random() * 100 < e.crit; const d = e.atk * SK.rnd(0.9, 1.1) * (cr ? e.critd / 100 : 1) * (big ? 2.2 : 1); if (hurt(e, d) || R.duel !== D) return; if (e.ls && e.hp > 0) e.hp = Math.min(e.max, e.hp + e.max * e.ls / 100); }
-        else { e.t += e.kind === 'boss' ? 1.8 : 1.6; if (hurt(e, e.atk * SK.rnd(0.85, 1.15)) || R.walk > 0) return; }
+        e.t += e.kind === 'boss' ? 1.8 : 1.6; if (hurt(e, e.atk * SK.rnd(0.85, 1.15)) || R.walk > 0) return;
       }
     }
-    if (D) { D.t -= dt; if (D.t <= 0) S.duelEnd(R.hp / stats.hp >= D.e.hp / D.e.max); }
-    else if (R.bossT > 0) { R.bossT -= dt; if (R.bossT <= 0) defeat('time'); }
+    if (R.bossT > 0) { R.bossT -= dt; if (R.bossT <= 0) defeat('time'); }
   }
   let trainT = 0;
   S.update = function (dt) {
-    dt = Math.min(dt, 0.25); trainT -= dt;
+    dt = Math.min(dt, 0.25); trainT -= dt; dt *= st.set.speed;
     while (dt > 1e-6) { const d = Math.min(dt, 0.05); step(d); dt -= d; }
     if (st.set.autoTrain && st.rebirths >= 2 && trainT <= 0) { trainT = 1; autoTrain(); }
-  };
-
-  /* ---------- souboj (soupeře připravuje arena.js) ---------- */
-  S.duelStart = function (o, friendly) {
-    if (R.duel || R.dead > 0) return false;
-    const mine = stats.power, t1 = (o.hp / (1 - o.def / 100)) / mine, t2 = stats.hp / (o.atk * o.as * (1 + o.crit / 100 * (o.critd / 100 - 1))), s = 15 / Math.sqrt(t1 * t2);
-    const e = { id: uid++, kind: 'duel', name: o.name, ch: o.ch, eq: o.eq, hp: o.hp * s, max: o.hp * s, atk: o.atk / s, as: o.as, crit: o.crit, critd: o.critd, def: o.def, dodge: o.dodge, ls: o.ls, t: 0.8, life: 0, stun: 0, dots: [], gold: 0, xp: 0 };
-    R.duel = { o, e, friendly, t: 60 }; clearFx(); R.hp = stats.hp; R.mp = 60; R.cd = [2, 4, 6]; R.enemies = [e]; R.walk = 1.6; R.bossT = 0;
-    SK.emit('duel', { o }); SK.emit('spawn', { list: R.enemies }); return true;
-  };
-  S.duelEnd = function (win) {
-    const D = R.duel; if (!D) return; R.duel = null; clearFx(); R.hp = stats.hp; R.mp = 60; R.cd = [0, 0, 0];
-    SK.emit('duelEnd', { win, D }); goFloor(st.floor, true); R.walk = 1.8;
   };
 
   /* ---------- kořist ---------- */
@@ -382,14 +371,19 @@
 
   /* ---------- trénink ---------- */
   S.trainCost = function (k, n) { const q = B.trainCostGrow; return Math.ceil(SK.TRAIN[k].cost * Math.pow(q, st.train[k]) * (Math.pow(q, n) - 1) / (q - 1)); };
-  S.trainN = function (k) { if (st.set.buy) return st.set.buy; const q = B.trainCostGrow, c = SK.TRAIN[k].cost * Math.pow(q, st.train[k]); return Math.max(1, Math.floor(Math.log(1 + st.gold * (q - 1) / c) / Math.log(q) + 1e-9)); };
+  S.trainLeft = (k) => (SK.TRAIN[k].max || Infinity) - st.train[k];
+  S.trainN = function (k) { // počet úrovní podle přepínače 1×/10×/max
+    const q = B.trainCostGrow, c = SK.TRAIN[k].cost * Math.pow(q, st.train[k]), n = st.set.buy || Math.max(1, Math.floor(Math.log(1 + st.gold * (q - 1) / c) / Math.log(q) + 1e-9));
+    return Math.max(1, Math.min(n, S.trainLeft(k)));
+  };
   S.train = function (k, n) {
-    n = n || S.trainN(k); if (!st.set.buy && n > 1 && st.gold < S.trainCost(k, n)) n--;
+    if (S.trainLeft(k) < 1) return false; n = n || S.trainN(k); if (!st.set.buy && n > 1 && st.gold < S.trainCost(k, n)) n--;
     if (!pay({ gold: S.trainCost(k, n) })) return false; st.train[k] += n; track('train', n); S.recalc(); SK.emit('train', { k, n }); return true;
   };
+  S.trainEff = function (k) { const d = SK.TRAIN[k], n = st.train[k], v = d.mult ? (trainMult(n) - 1) * 100 : d.v * n; return '+' + (v >= 1000 ? SK.fmt(v) : +v.toFixed(v < 10 ? 2 : 1)) + ' %'; };
   function autoTrain() {
     let done = false;
-    for (let i = 0; i < 25; i++) { let b = null, bc = Infinity; for (const k in SK.TRAIN) { const c = S.trainCost(k, 1); if (c < bc) { bc = c; b = k; } } if (bc > st.gold * 0.5) break; st.gold -= bc; st.train[b]++; track('train', 1); done = true; } // půlku zlata nechá na kovárnu
+    for (let i = 0; i < 25; i++) { let b = null, bc = Infinity; for (const k in SK.TRAIN) { const c = S.trainCost(k, 1); if (c < bc && S.trainLeft(k) > 0) { bc = c; b = k; } } if (bc > st.gold * 0.5) break; st.gold -= bc; st.train[b]++; track('train', 1); done = true; } // půlku zlata nechá na kovárnu
     if (done) S.recalc();
   }
 
@@ -430,7 +424,7 @@
   S.buySoul = function (k) { if (st.soul[k] >= SK.SOUL[k].max || !pay({ souls: S.soulCost(k) })) return false; st.soul[k]++; S.recalc(); return true; };
   S.startFloor = () => Math.max(1, Math.min(1 + 5 * st.soul.path, Math.floor(st.bestFloor / 2)));
   S.rebirth = function () {
-    const g = S.soulGain(); if (!g || R.duel) return 0;
+    const g = S.soulGain(); if (!g) return 0;
     st.souls += g; st.soulsTotal += g; st.rebirths++; st.lvl = 1; st.xp = 0; st.streak = 0; st.runTime = 0; for (const k in st.train) st.train[k] = 0;
     const f = S.startFloor(); st.floor = f; st.maxFloor = f; st.prog = 0; st.set.push = true; st.gold = f > 1 ? S.goldAt(f) * 300 : 0;
     resetRun(); S.recalc(); R.hp = stats.hp; R.need = S.need(f); SK.emit('rebirth', { g }); SK.emit('floor', { zoneChanged: true }); return g;

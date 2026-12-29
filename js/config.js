@@ -5,7 +5,7 @@
   if (!SK.t) SK.t = (x) => String(x).split('|')[0];
   const t = SK.t;
 
-  SK.VERSION = '2.0.0';
+  SK.VERSION = '1.0.1';
   SK.SCHEMA = 2;                       // verze formátu uložené hry (viz save.js)
   SK.SAVE_KEY = 'looper.save';       // localStorage je společný pro celý účet github.io, proto vlastní prefix
 
@@ -54,8 +54,7 @@
     gearGrow: 1.05, dropBase: 0.05, invBase: 40,
     trainCostGrow: 1.13,
     offlineMin: 10, offlineCapH: 8,
-    maxAs: 5, prestigeFloor: 30, unlock: [1, 5, 12],
-    arenaTix: 5, arenaTixMin: 12
+    maxAs: 5, prestigeFloor: 30, unlock: [1, 5, 12]
   };
   /* Nekonečná patra: od patra 500 se růst postupně zpomaluje, takže čísla nikdy nepřetečou. */
   SK.soft = (n) => (n <= 500 ? n : 500 * (1 + Math.log(n / 500)));
@@ -166,9 +165,14 @@
   SK.AFFIX_KEYS = Object.keys(SK.AFFIX);
 
   /* ---------- trénink za zlato ---------- */
+  /* st = statistika v %, v = přírůstek za úroveň, max = strop (bez něj jde trénovat donekonečna) */
   SK.TRAIN = {
-    atk: { name: 'Síla|Strength', desc: 'Útok|Attack', cost: 14 }, hp: { name: 'Výdrž|Stamina', desc: 'Zdraví|Health', cost: 14 },
-    critd: { name: 'Zběsilost|Ferocity', desc: 'Síla kritu|Crit dmg', cost: 90 }, gold: { name: 'Hrabivost|Greed', desc: 'Zlato|Gold', cost: 120 }
+    atk: { name: 'Útok|Attack', cost: 14, mult: true }, hp: { name: 'Zdraví|Health', cost: 14, mult: true },
+    skill: { name: 'Schopnosti|Abilities', cost: 60, st: 'skill', v: 1.5 }, critd: { name: 'Síla kritu|Crit dmg', cost: 90, st: 'critd', v: 3 },
+    regen: { name: 'Hojení|Regen', cost: 100, st: 'regen', v: 0.02, max: 100 }, gold: { name: 'Zlato|Gold', cost: 120, gold: true, v: 5 },
+    boss: { name: 'Bossové|Boss dmg', cost: 150, st: 'boss', v: 1.5 }, def: { name: 'Obrana|Defense', cost: 180, st: 'def', v: 0.15, max: 100 },
+    crit: { name: 'Šance kritu|Crit', cost: 220, st: 'crit', v: 0.15, max: 100 }, as: { name: 'Rychlost|Speed', cost: 260, st: 'as', v: 0.3, max: 100 },
+    drop: { name: 'Kořist|Loot', cost: 400, st: 'drop', v: 0.5, max: 100 }, xp: { name: 'Zkušenosti|XP', cost: 400, st: 'xp', v: 0.5, max: 100 }
   };
 
   /* ---------- mistrovství (roste používáním, zůstává navždy) ---------- */
@@ -203,8 +207,7 @@
     kill: { text: (n) => t(`Zabij ${n} nepřátel|Slay ${n} enemies`), n: [60, 160] }, crit: { text: (n) => t(`Zasaď ${n} kritů|Land ${n} crits`), n: [20, 60] },
     loot: { text: (n) => t(`Najdi předměty: ${n}|Find items: ${n}`), n: [2, 6] }, salvage: { text: (n) => t(`Rozlož předměty: ${n}|Salvage items: ${n}`), n: [3, 8] },
     forge: { text: (n) => t(`Udeř ${n}× do kovadliny|Strike the anvil ${n}×`), n: [1, 4] }, train: { text: (n) => t(`Trénuj ${n}×|Train ${n}×`), n: [4, 12] },
-    floor: { text: (n) => t(`Vyčisti patra: ${n}|Clear floors: ${n}`), n: [2, 5] }, skill: { text: (n) => t(`Sešli schopnosti: ${n}|Cast abilities: ${n}`), n: [25, 60] },
-    duel: { text: (n) => t(`Vyhraj souboje v aréně: ${n}|Win arena duels: ${n}`), n: [1, 2] }
+    floor: { text: (n) => t(`Vyčisti patra: ${n}|Clear floors: ${n}`), n: [2, 5] }, skill: { text: (n) => t(`Sešli schopnosti: ${n}|Cast abilities: ${n}`), n: [25, 60] }
   };
 
   if (typeof module !== 'undefined') module.exports = SK;

@@ -21,6 +21,21 @@
     { c: 'hunter', roads: ['as', 'crit', 'atk', 'drop'], cl: [['Pevná ruka|Steady Hand', 'crit', 'atk'], ['Rychlý toulec|Quick Quiver', 'as', 'atk'], ['Stopař|Tracker', 'drop', 'xp'], ['Průrazný šíp|Piercing Arrow', 'splash', 'crit'], ['Oko dravce|Predator Eye', 'critd', 'crit'], ['Lovecké štěstí|Hunter\'s Luck', 'luck', 'drop'], ['Divočina|Wilderness', 'hp', 'dodge'], ['Velká kořist|Big Game', 'boss', 'critd'], ['Vítr v zádech|Tailwind', 'as', 'as']],
       key: [['double', 'Dvojitý výstřel|Double Shot', '22% šance zaútočit dvakrát.|22% chance to attack twice.'], ['sniper', 'Ostrostřelec|Sharpshooter', '+70 % síly kritu, −18 % rychlosti útoku.|+70% crit damage, −18% attack speed.'], ['pack', 'Smečka|Wolfpack', '+45 % rozseku: každý úder zraní i ostatní nepřátele.|+45% cleave: every strike also hurts the other enemies.']] }
   ];
+  /* vnější kruhy (1.0.1): přidávají se až za původní uzly, aby čísla ve starších uložených hrách platila dál */
+  const OUT = {
+    warrior: { cl: [["Železná vůle|Iron Will", "hp", "def"], ["Válečná mašina|War Machine", "atk", "as"], ["Zemětřesení|Earthquake", "splash", "critd"], ["Krvavá hostina|Blood Feast", "ls", "hp"], ["Přesila|Overpower", "boss", "critd"], ["Ocelové nervy|Nerves of Steel", "def", "regen"], ["Titánská páž|Titan Arm", "atk", "critd"], ["Bitevní zpěv|Battle Hymn", "skill", "atk"], ["Nezničitelný|Indestructible", "hp", "hp"], ["Smršť čepelí|Blade Storm", "as", "splash"], ["Pán bojiště|Lord of the Field", "xp", "atk"], ["Konec králů|Kingsbane", "boss", "boss"]],
+      key: [["rampage", "Řádění|Rampage", "Každé zabití přidá +3 % poškození, až +30 %. Vydrží 8 s.|Each kill adds +3% damage, up to +30%. Lasts 8 s."], ["bulwark", "Živá hradba|Living Wall", "Každé 1 % obrany dává i +1 % útoku.|Every 1% defense also grants +1% attack."]] },
+    paladin: { cl: [["Aura odvahy|Aura of Courage", "atk", "hp"], ["Svěcená ocel|Consecrated Steel", "skill", "def"], ["Milosrdenství|Mercy", "regen", "regen"], ["Strážce brány|Gatekeeper", "def", "boss"], ["Hlas zvonů|Voice of the Bells", "splash", "skill"], ["Poutník|Pilgrim", "xp", "gold"], ["Zlatá zbroj|Golden Armor", "def", "def"], ["Plamen víry|Flame of Faith", "dot", "skill"], ["Požehnaná krev|Blessed Blood", "hp", "regen"], ["Rozsudek|Verdict", "critd", "boss"], ["Modlitba|Prayer", "mp", "regen"], ["Věčná stráž|Eternal Watch", "hp", "def"]],
+      key: [["zeal", "Zápal|Zeal", "Dokud máš přes 95 % zdraví, způsobuješ +30 % poškození.|While above 95% health you deal +30% damage."], ["bastion", "Bašta|Bastion", "Boj s elitou i bossem začínáš se štítem za 40 % zdraví.|You start elite and boss fights with a shield worth 40% health."]] },
+    mage: { cl: [["Ohnivé srdce|Heart of Fire", "dot", "atk"], ["Mrazivá mysl|Frozen Mind", "mp", "def"], ["Řetězový blesk|Chain Lightning", "splash", "crit"], ["Runový kruh|Rune Circle", "skill", "cdr"], ["Astrální tělo|Astral Body", "dodge", "mp"], ["Prastaré vědění|Ancient Lore", "xp", "skill"], ["Meteorický roj|Meteor Swarm", "skill", "splash"], ["Zrcadla|Mirrors", "dodge", "skill"], ["Pohlcení|Absorption", "ls", "mp"], ["Kritické jádro|Critical Mass", "crit", "critd"], ["Časová smyčka|Time Loop", "cdr", "cdr"], ["Vládce živlů|Lord of Elements", "skill", "skill"]],
+      key: [["echo", "Ozvěna|Echo", "25% šance, že se seslaná schopnost hned přebije.|25% chance that a cast ability recharges at once."], ["cataclysm", "Kataklyzma|Cataclysm", "Schopnosti mají +30 % šance na krit.|Abilities have +30% crit chance."]] },
+    necro: { cl: [["Hniloba kostí|Bone Rot", "dot", "boss"], ["Temná smlouva|Dark Deal", "atk", "ls"], ["Pohřební rubáš|Burial Shroud", "def", "hp"], ["Morové hejno|Plague Swarm", "dot", "splash"], ["Zloděj duší|Soul Thief", "ls", "skill"], ["Hrobové zlato|Grave Gold", "gold", "luck"], ["Popel mrtvých|Ashes of the Dead", "hp", "dot"], ["Šílenství|Madness", "skill", "critd"], ["Krvavý měsíc|Blood Moon", "ls", "ls"], ["Prokletá čepel|Cursed Blade", "atk", "dot"], ["Brána stínů|Gate of Shadows", "cdr", "dot"], ["Konec světa|End of the World", "dot", "dot"]],
+      key: [["reaper", "Žnec|Reaper", "Každé zabití vyléčí 4 % zdraví.|Every kill heals 4% health."], ["epidemic", "Epidemie|Epidemic", "Když nemocný nepřítel zemře, nákaza přeskočí na ostatní.|When an afflicted enemy dies, its effects jump to the others."]] },
+    rogue: { cl: [["Tichý krok|Silent Step", "dodge", "crit"], ["Otrávené ostny|Poisoned Barbs", "dot", "as"], ["Rychlá smrt|Quick Death", "as", "critd"], ["Lupičský instinkt|Thief Instinct", "drop", "gold"], ["Pouliční rváč|Street Brawler", "atk", "dodge"], ["Krvácející rány|Bleeding Wounds", "dot", "crit"], ["Dvojí tvář|Two Faces", "luck", "crit"], ["Přízrak|Phantom", "dodge", "dodge"], ["Vražedný tanec|Murder Dance", "as", "as"], ["Černý trh|Black Market", "gold", "gold"], ["Slabé místo obra|Giant's Weakness", "boss", "critd"], ["Bezcitný|Heartless", "crit", "critd"]],
+      key: [["assassin", "Úkladný vrah|Assassin", "První zásah do každého nepřítele je vždy kritický.|Your first hit on every enemy is always critical."], ["fingers", "Zlaté prsty|Golden Fingers", "+60 % zlata, +25 % kořisti, −10 % útoku.|+60% gold, +25% loot, −10% attack."]] },
+    hunter: { cl: [["Vlčí instinkt|Wolf Instinct", "atk", "as"], ["Ocelové hroty|Steel Tips", "critd", "atk"], ["Sokolí letka|Falcon Wing", "splash", "as"], ["Lesní duch|Forest Spirit", "regen", "dodge"], ["Lovecká kronika|Hunting Chronicle", "xp", "boss"], ["Skryté stezky|Hidden Trails", "drop", "luck"], ["Déšť hrotů|Rain of Tips", "splash", "splash"], ["Trpělivé oko|Patient Eye", "crit", "boss"], ["Medvědí kožich|Bear Hide", "hp", "def"], ["Jedovaté šípy|Venom Arrows", "dot", "critd"], ["Trofeje|Trophies", "gold", "drop"], ["Král lovců|King of Hunters", "atk", "critd"]],
+      key: [["volley", "Salva|Volley", "Každý pátý útok zasáhne všechny nepřátele za 160 %.|Every fifth attack hits all enemies for 160%."], ["patience", "Trpělivost|Patience", "Za každou vteřinu boje s nepřítelem +3 % poškození, až +40 %.|+3% damage for every second you fight an enemy, up to +40%."]] }
+  };
   T.SEC = SEC;
   const N = T.nodes;
   const pos = (r, deg) => ({ x: Math.round(Math.sin(deg * Math.PI / 180) * r), y: Math.round(-Math.cos(deg * Math.PI / 180) * r) });
@@ -52,6 +67,21 @@
     key(0, 530, 30, r1); key(1, 1255, -15.5, [...o[0], ...o[1]]); key(2, 1255, 15.5, [...o[2], ...o[3]]);
     let p = near(r2, pos(1050, A + 30)); for (const r of [1045, 1135, 1225]) { const n = add('s', r, A + 30, s, { s: small(d.roads[r % 4]) }); link(p, n); p = n; }
     const inf = add('i', 1325, A + 30, s, { name: ['Věčná síla|Eternal Might', 'Věčný život|Eternal Life', 'Věčná moc|Eternal Power', 'Věčný mor|Eternal Plague', 'Věčná smrtelnost|Eternal Lethality', 'Věčný lov|Eternal Hunt'][s], s: small(['atk', 'hp', 'skill', 'dot', 'critd', 'atk'][s]) }); link(p, inf);
+  });
+
+  const r3 = ring(1500, 18), r4 = ring(1860, 22);
+  SEC.forEach((d, s) => {
+    const A = s * 60, o = OUT[d.c], keys = N.filter((n) => n.t === 'k' && n.sec === s), inf = N.find((n) => n.t === 'i' && n.sec === s);
+    const chain = (from, to, pts) => { let p = from; for (const [r, a] of pts) { const n = add('s', r, A + a, s, { s: small(d.roads[Math.round(r + a + 99) % 4]) }); link(p, n); p = n; } link(p, near(to, p)); };
+    chain(keys[1], r3, [[1345, -15.5], [1425, -15.5]]); chain(keys[2], r3, [[1345, 15.5], [1425, 15.5]]); chain(inf, r3, [[1412, 30]]); // z kraje původního stromu ven
+    chain(near(r3, pos(1500, A)), r4, [[1590, 0], [1680, 0], [1770, 0]]); chain(near(r3, pos(1500, A + 30)), r4, [[1590, 30], [1680, 30], [1770, 30]]);
+    [-24.5, -15, -6.5, 6.5, 15, 24.5].forEach((a, i) => { cluster2(o.cl[i], 1680, a, r3, r4); cluster2(o.cl[i + 6], 2035, a, r4); });
+    o.key.forEach(([k, name, desc], i) => { const n = add('k', 2215, A + (i ? 11 : -11), s, { k, name, desc }), b = add('s', 2130, A + (i ? 11 : -11), s, { s: small(d.roads[0]) }); link(near(N.filter((q) => q.sec === s && q.t === 's' && Math.hypot(q.x, q.y) > 2050 && q !== b), b), b); link(b, n); });
+    function cluster2([name, k1, k2], r, a, inner, outer) {
+      const c = add('n', r, A + a, s, { name, k1, s: k1 === k2 ? small(k1, 7) : Object.assign(small(k1, 4.5), small(k2, 3.2)) }), l = [];
+      for (let q = 0; q < 6; q++) { const g = q * Math.PI / 3 + (A + a) * Math.PI / 180; l.push(add('s', 0, 0, s, { x: Math.round(c.x + Math.sin(g) * 52), y: Math.round(c.y - Math.cos(g) * 52), s: small(q % 2 ? k2 : k1, 1.2) })); }
+      l.forEach((n, q) => link(n, l[(q + 1) % 6])); link(l[0], c); link(l[3], c); link(near(l, near(inner, c)), near(inner, c)); if (outer) link(near(l, near(outer, c)), near(outer, c));
+    }
   });
 
   /* nejkratší cesta od získaných uzlů k cíli (bez cizích startů) */

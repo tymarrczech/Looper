@@ -9,8 +9,8 @@ Nekonečné grind RPG na výšku pro mobil, česky i anglicky. Sesterská hra k 
 - 10 zón s bossy, patra i úrovně bez konce
 - 8 druhů výbavy v 5 raritách, všechno je vidět na postavě
 - kovárna: vylepšování, přerážení, povyšování rarity, výroba a rozklad na suroviny
-- strom s 631 uzly, 18 klíčovými schopnostmi a 6 nekonečnými uzly
-- aréna: liga s týdenními sezónami a souboje s postavami přátel přes kód
+- strom s 1 465 uzly, 30 klíčovými schopnostmi a 6 nekonečnými uzly
+- trénink 12 vlastností, rychlost hry 1×, 2× a 3×
 - znovuzrození, zakázky, mistrovství, offline odměny
 
 ## Zveřejnění na GitHub Pages
@@ -27,7 +27,7 @@ Kdo chce radši GitHub Actions: nastav **Source: GitHub Actions** a spusť **Act
 | --- | --- |
 | `js/config.js` | Data a vyvážení: třídy, zóny, výbava, duše, konstanty `BAL` |
 | `js/tree.js` | Strom dovedností (skládá se vždy stejně) |
-| `js/systems.js`, `js/arena.js` | Herní logika bez DOM |
+| `js/systems.js` | Herní logika bez DOM |
 | `js/save.js` | Tři pozice, migrace, export a import |
 | `js/renderer.js`, `js/assets.js`, `js/gfxdata.js` | Aréna, skládání postavy z kloubů a výbavy, polohy v atlasech |
 | `js/treeui.js`, `js/ui.js`, `js/menu.js` | Plátno stromu, panely, hlavní menu |
@@ -39,7 +39,7 @@ Kdo chce radši GitHub Actions: nastav **Source: GitHub Actions** a spusť **Act
 - **Tempo:** `SK.BAL` v `js/config.js`. Nejvíc mění `mobHpGrow` (růst života nepřátel), `perFloor` (nepřátel na patro) a `dropBase` (kořist). Potřebné zkušenosti počítá `S.xpNeed` v `js/systems.js`.
 - **Texty:** píšou se přímo v kódu jako `'česky|English'`, správnou půlku vybere `SK.t`.
 - **Formát uložené hry:** zvyš `SK.SCHEMA` a přidej krok do `MIGRATIONS` v `js/save.js`.
-- **Změna stromu:** zvyš `V` v `js/tree.js`, hráčům se body vrátí.
+- **Změna stromu:** nové uzly přidávej až na konec, čísla starších pak platí dál. Když změníš stávající, zvyš `V` v `js/tree.js` a hráčům se body vrátí.
 - **Nová verze:** přepiš číslo v `SK.VERSION` a v `CACHE` v `sw.js`. Nový soubor přidej i do `FILES` v `sw.js`.
 
 Postup je v `localStorage` prohlížeče. Jinam ho přeneseš přes *Nastavení → Exportovat / Importovat*.

@@ -31,7 +31,7 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hidden = Date.now(); if (run) U.save(); SK.audio.suspend(); }
-    else if (hidden) { const s = (Date.now() - hidden) / 1000; hidden = 0; prev = performance.now(); if (run) { SK.audio.unlock(); if (!S.R.duel) welcomeBack(s); } }
+    else if (hidden) { const s = (Date.now() - hidden) / 1000; hidden = 0; prev = performance.now(); if (run) { SK.audio.unlock(); welcomeBack(s); } }
   });
   addEventListener('pagehide', () => { if (run && !hidden) U.save(); });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {}); // relativní cesta, funguje i v podadresáři

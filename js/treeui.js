@@ -5,18 +5,18 @@
   const V = (SK.treeui = { sel: null, stat: null });
   let cv, ctx, W = 0, H = 0, dpr = 1, z = 0.7, ox = 0, oy = 0, dirty = true, path = null, tm = 0, own = new Set();
   const N = T.nodes, sec = T.SEC.map((s) => SK.CLASSES[s.c].col), R = { s: 13, n: 25, k: 31, c: 30, i: 26 };
-  const hist = new Map(), KI = { berserk: 27, colossus: 61, titan: 37, retri: 64, halo: 24, steadfast: 1, endless: 3, glass: 22, archmage: 16, pact: 52, plague: 56, undeath: 53, gambler: 45, execute: 30, shadow: 62, double: 5, sniper: 58, pack: 29 };
+  const hist = new Map(), KI = { berserk: 27, colossus: 61, titan: 37, retri: 64, halo: 24, steadfast: 1, endless: 3, glass: 22, archmage: 16, pact: 52, plague: 56, undeath: 53, gambler: 45, execute: 30, shadow: 62, double: 5, sniper: 58, pack: 29, rampage: 18, bulwark: 37, zeal: 19, bastion: 64, echo: 6, cataclysm: 65, reaper: 52, epidemic: 56, assassin: 0, fingers: 50, volley: 31, patience: 40 };
   V.refresh = function () { own = S.treeOwn(); path = V.sel !== null ? S.treePath(V.sel) : null; dirty = true; };
   V.center = function (id, zoom) { const n = N[id]; if (zoom) z = zoom; ox = -n.x * z; oy = -n.y * z; dirty = true; };
-  V.zoom = function (f) { const nz = SK.clamp(z * f, 0.13, 1.6); ox *= nz / z; oy *= nz / z; z = nz; dirty = true; };
-  V.fit = function () { z = Math.min(W, H) / 2850; ox = oy = 0; dirty = true; };
+  V.zoom = function (f) { const nz = SK.clamp(z * f, 0.07, 1.6); ox *= nz / z; oy *= nz / z; z = nz; dirty = true; };
+  V.fit = function () { z = Math.min(W, H) / 4600; ox = oy = 0; dirty = true; };
   V.select = function (id) { V.sel = id; V.refresh(); if (V.onsel) V.onsel(id); };
   V.match = (n) => V.stat && ((n.s && n.s[V.stat]) || false);
   function draw() {
     dirty = false; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#111632'; ctx.fillRect(0, 0, W, H);
     ctx.translate(W / 2 + ox, H / 2 + oy); ctx.scale(z, z);
     for (let i = 0; i < 6; i++) { // barevné výseče tříd
-      const a = (i * 60 - 120) * Math.PI / 180, g = ctx.createRadialGradient(0, 0, 60, 0, 0, 1450); g.addColorStop(0, sec[i] + '30'); g.addColorStop(1, sec[i] + '0c'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 1420, a, a + Math.PI / 3); ctx.fill();
+      const a = (i * 60 - 120) * Math.PI / 180, g = ctx.createRadialGradient(0, 0, 60, 0, 0, 2300); g.addColorStop(0, sec[i] + '30'); g.addColorStop(1, sec[i] + '0c'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 2280, a, a + Math.PI / 3); ctx.fill();
     }
     const st = S.start(), on = (i) => own.has(i) || i === st, ps = new Set(path || []), seen = (n, m) => { const x = n.x * z + W / 2 + ox, y = n.y * z + H / 2 + oy; return x > -m && y > -m && x < W + m && y < H + m; };
     const lines = [[], [], []];
@@ -39,7 +39,7 @@
     ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
     const lab = (t, x, y, px, c) => { const s = px / z; ctx.font = `800 ${s}px ${V.font}`; ctx.lineWidth = 4 / z; ctx.strokeStyle = '#111632'; ctx.strokeText(t, x, y); ctx.fillStyle = c; ctx.fillText(t, x, y); };
     if (z > 0.42) for (const n of N) { if ((n.t === 'n' || n.t === 'k' || n.t === 'i') && seen(n, 60) && (!V.stat || V.match(n))) lab(t_(n.name), n.x, n.y + R[n.t] + 14 / z + 5, 12, n.t === 'k' ? '#ffd98a' : '#e4d8c6'); }
-    else T.SEC.forEach((s, i) => lab(t_(SK.CLASSES[s.c].name), Math.sin(i * 1.0472) * 700, -Math.cos(i * 1.0472) * 700, 15, sec[i]));
+    else T.SEC.forEach((s, i) => lab(t_(SK.CLASSES[s.c].name), Math.sin(i * 1.0472) * 1180, -Math.cos(i * 1.0472) * 1180, 15, sec[i]));
   }
   V.pulse = (ids) => ids.forEach((i) => hist.set(i, 0));
   V.frame = function (dt) {
@@ -55,8 +55,8 @@
     c.addEventListener('pointermove', (e) => {
       const p = P.get(e.pointerId); if (!p) return; const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
       if (P.size === 1) { ox += x - p[0]; oy += y - p[1]; moved += Math.hypot(x - p[0], y - p[1]); P.set(e.pointerId, [x, y]); }
-      else { P.set(e.pointerId, [x, y]); const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2 - W / 2, my = (a[1] + b[1]) / 2 - H / 2, nz = SK.clamp(z * d / (pinch || d), 0.13, 1.6); ox = mx - (mx - ox) * nz / z; oy = my - (my - oy) * nz / z; z = nz; pinch = d; }
-      const m = 1450 * z; ox = SK.clamp(ox, -m, m); oy = SK.clamp(oy, -m, m); dirty = true;
+      else { P.set(e.pointerId, [x, y]); const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mx = (a[0] + b[0]) / 2 - W / 2, my = (a[1] + b[1]) / 2 - H / 2, nz = SK.clamp(z * d / (pinch || d), 0.07, 1.6); ox = mx - (mx - ox) * nz / z; oy = my - (my - oy) * nz / z; z = nz; pinch = d; }
+      const m = 2300 * z; ox = SK.clamp(ox, -m, m); oy = SK.clamp(oy, -m, m); dirty = true;
     });
     const up = (e) => { if (P.size === 1 && moved < 9 && e.type === 'pointerup') { const p = P.get(e.pointerId); if (p) tap(p[0], p[1]); } P.delete(e.pointerId); };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
