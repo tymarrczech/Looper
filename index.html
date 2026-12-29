@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Looper</title>
+<meta name="claude:search" content="Looper is a portrait mobile idle grind RPG set in the world of Hordefall, in Czech and English. Create a hero from six classes, let them fight automatically through endless floors, collect and forge gear that shows on the character, grow a skill tree of over 600 nodes, climb an arena ladder and be reborn stronger.">
+<meta name="description" content="An endless grind RPG from the world of Hordefall. Nekonečné grind RPG ze světa Hordefall.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#111632">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Looper">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="top">
+      <button id="face" data-act="stats" aria-label="Hero"></button>
+      <button id="zoneBtn" data-act="zones"><b id="zoneName"></b><span id="zoneSub"></span></button>
+      <button id="setBtn" class="ib" data-act="settings" aria-label="Settings"></button>
+    </div>
+    <div class="bars">
+      <div class="bar hp"><i id="hpF"></i><span id="hpT"></span></div>
+      <div class="bar mp"><i id="mpF"></i><span id="mpT"></span></div>
+      <div class="bar xp"><i id="xpF"></i><span id="xpT"></span></div>
+    </div>
+    <div class="wallet" id="wallet"></div>
+  </header>
+  <main id="arena">
+    <canvas id="cv"></canvas>
+    <div id="streak"></div>
+    <div id="floorbar">
+      <button data-act="prev" aria-label="◀">◀</button>
+      <div class="prog"><i id="prF"></i><span id="prT"></span></div>
+      <button data-act="next" aria-label="▶">▶</button>
+    </div>
+  </main>
+  <div id="toasts" aria-live="polite"></div>
+  <section id="actions"></section>
+  <section id="panel"></section>
+  <section id="tree">
+    <canvas id="treeCv"></canvas>
+    <div id="treeTop"></div>
+    <div id="treeZoom"><button data-act="tz" data-v="1.35" aria-label="+">+</button><button data-act="tz" data-v="0.74" aria-label="−">−</button><button data-act="tfit" aria-label="⤢">⤢</button><button data-act="thome" aria-label="⌂">⌂</button></div>
+    <div id="treeInfo"></div>
+  </section>
+  <nav id="tabs"></nav>
+  <div id="modal" hidden></div>
+  <div id="menu"></div>
+</div>
+<noscript>Looper needs JavaScript.</noscript>
+<script src="js/i18n.js"></script>
+<script src="js/config.js"></script>
+<script src="js/tree.js"></script>
+<script src="js/save.js"></script>
+<script src="js/systems.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/gfxdata.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/treeui.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
