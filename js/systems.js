@@ -8,13 +8,50 @@
   /* běhový stav, neukládá se */
   const R = (S.R = {});
   function resetRun() {
-    Object.assign(R, { hp: 1, mp: 60, enemies: [], walk: 0.8, dead: 0, atkT: 0, bossT: 0, retry: 0, need: B.perFloor, cd: [0, 0, 0], buffs: [], ramp: 0, rampT: 0, vol: 0, sh: 0, shT: 0, minion: null, undyingT: 0, tickT: 0, gcd: 0 });
+    Object.assign(R, { hp: 1, mp: 60, enemies: [], walk: 0.8, dead: 0, atkT: 0, bossT: 0, retry: 0, need: B.perFloor, cd: [0, 0, 0, 0], buffs: [], ramp: 0, rampT: 0, vol: 0, sh: 0, shT: 0, minion: null, undyingT: 0, tickT: 0, gcd: 0, rift: null, petT: 1, mark: null, markT: 0 });
   }
   S.init = function (state) {
-    st = S.st = state; own = new Set(st.tree); stats = null; resetRun(); S.recalc(); R.hp = stats.hp; R.mp = stats.mp; R.need = S.need(st.floor);
+    st = S.st = state; own = new Set(st.tree); stats = null; resetRun(); buildSpells(); S.recalc(); R.hp = stats.hp; R.mp = stats.mp; R.need = S.need(st.floor);
     while (st.contracts.length < 3) st.contracts.push(newContract());
   };
   S.cls = () => SK.CLASSES[st.ch.cls];
+
+  /* ---------- kniha kouzel ---------- */
+  let SP = [null, null, null, null], res = [];
+  S.set = () => st.book.sets[st.book.cur];
+  /* výsledné kouzlo: základ × úroveň, pak úpravy */
+  S.spell = function (id, mods) {
+    const d = SK.SPELLS[id], l = st.book.sp[id] ? st.book.sp[id].l : 1, q = Object.assign({ id, l }, d), k = 1 + SK.SPELL_POW * (l - 1);
+    if (q.m) q.m *= k; if (q.v) q.v *= 1 + 0.015 * (l - 1); if (q.b) { const b = {}; for (const x in q.b) b[x] = q.b[x] * (1 + 0.02 * (l - 1)); q.b = b; }
+    (mods || []).forEach((m) => { if (m) SK.MODS[m].f(q); }); return q;
+  };
+  function buildSpells() {
+    SP = S.set().map((e, i) => (e && S.slotOpen(i) ? Object.assign(S.spell(e.id, e.m), { w: e.w }) : null));
+    const n = {}; SP.forEach((q) => { if (q) n[q.el] = (n[q.el] || 0) + 1; });
+    res = Object.keys(n).filter((e) => n[e] > 1).map((e) => { const r = SK.EL[e].res; return { el: e, n: n[e], st: r[0], v: r[n[e] - 1] }; });
+    S.harmony = Object.keys(n).length === 4;
+  }
+  S.spells = () => SP; S.reson = () => res;
+  S.slotOpen = (i) => st.maxLvl >= B.unlock[i];
+  S.respell = function (keep) { buildSpells(); S.recalc(); if (!keep) for (let i = 0; i < 4; i++) R.cd[i] = Math.max(R.cd[i], 3); };
+  S.learnSpell = function (id) { const d = SK.SPELLS[id]; if (!d || st.book.sp[id] || !pay({ page: S.spellCost(id) })) return false; st.book.sp[id] = { l: 1, x: 0 }; S.dirty = true; return true; };
+  S.spellCost = (id) => SK.SPELLS[id].p;
+  S.putSpell = function (i, id) { // kouzlo, které už v sestavě je, si místo vymění
+    const set = S.set(); if (!S.slotOpen(i) || (id && !st.book.sp[id])) return false; const old = set[i], j = id ? set.findIndex((e) => e && e.id === id) : -1;
+    if (j === i) return true; if (j >= 0) { set[i] = set[j]; set[j] = old; } else set[i] = id ? { id, m: [null, null], w: 0 } : null; S.respell(); return true;
+  };
+  S.setMod = function (i, n, m) { const e = S.set()[i]; if (!e || st.book.sp[e.id].l < SK.MOD_AT[n] || (m && !SK.modFits(e.id, m))) return false; if (m && e.m[1 - n] === m) e.m[1 - n] = null; e.m[n] = m; S.respell(); return true; };
+  S.setWhen = (i, w) => { const e = S.set()[i]; if (e) { e.w = w; buildSpells(); S.dirty = true; } };
+  S.useSet = (n) => { if (R.rift) return false; st.book.cur = n; clearFx(); S.respell(); return true; };
+  function spellXp(id) { const e = st.book.sp[id]; let up = false; e.x++; while (e.x >= SK.spellNeed(e.l)) { e.x -= SK.spellNeed(e.l); e.l++; up = true; } if (up) { buildSpells(); S.recalc(); SK.emit('spellup', { id, l: e.l }); } }
+
+  /* ---------- trvalé bonusy ze sbírek ---------- */
+  S.beastStars = () => { let n = 0; for (const k in st.beast) n += SK.beastRank(st.beast[k], k.endsWith('.6')); return n; };
+  S.achStars = () => Object.values(st.ach).reduce((a, b) => a + b, 0);
+  S.petStar = (i) => { let r = 0; while (r < SK.petStars.length && st.pets[i].c >= SK.petStars[r]) r++; return r; };
+  S.petVal = (i) => (S.petStar(i) ? SK.PETS[i].v * (0.6 + 0.4 * S.petStar(i)) * (1 + 0.04 * (st.pets[i].l - 1)) : 0);
+  S.petDmg = () => (st.pet < 0 ? 0 : 0.08 + 0.03 * S.petStar(st.pet) + 0.004 * (st.pets[st.pet].l - 1));
+  S.glory = () => S.beastStars() * SK.BEASTV + S.achStars() + st.rift.best; // % útoku i zdraví navždy
 
   /* ---------- staty ---------- */
   S.itemMain = (it) => SK.SLOT[it.slot].base * SK.grow(B.gearGrow, it.il) * SK.RAR[it.r].mult * (1 + 0.1 * it.plus) * SK.grow(1.02, it.plus);
@@ -35,12 +72,15 @@
     for (const i of own) { const n = TR.nodes[i]; if (n.k) k[n.k] = true; for (const s in n.s) a[s] += n.s[s]; }
     for (const i in st.inf) { const n = TR.nodes[i]; for (const s in n.s) a[s] += n.s[s] * st.inf[i]; }
     for (const q in SK.TRAIN) { const d = SK.TRAIN[q]; if (d.st) a[d.st] += d.v * st.train[q]; }
-    const m = st.mastery, s = st.soul, L = st.lvl, o = { k };
+    for (const r of res) a[r.st] += r.v;
+    for (const sl in st.sock) { const [g, l] = st.sock[sl].split('.'); a[SK.GEMS[g].st] += SK.gemVal(g, +l); }
+    st.pets.forEach((p, i) => { if (p.c) a[SK.PETS[i].st] += S.petVal(i) * (i === st.pet ? 1 : 0.2); });
+    const m = st.mastery, s = st.soul, L = st.lvl, o = { k }, glory = 1 + S.glory() / 100;
     if (k.titan) { a.hp += 40; a.as -= 15; } if (k.glass) a.atk += 60; if (k.archmage) a.skill += 80; if (k.sniper) { a.critd += 70; a.as -= 18; }
     if (k.pack) a.splash += 45; if (k.shadow) a.dodge += 18; if (k.steadfast) { a.def += 15; a.critd -= 20; } if (k.plague) { a.dot += 100; a.critd -= 40; } if (k.fingers) { a.gold += 60; a.drop += 25; a.atk -= 10; }
     let hpM = c.hpM; if (k.berserk) hpM *= 0.85; if (k.glass) hpM *= 0.6; if (k.shadow) hpM *= 0.8;
-    o.hp = (75 + 8 * L + fh) * SK.grow(1.012, L - 1) * (1 + a.hp / 100) * trainMult(st.train.hp) * (1 + 0.15 * s.life) * (1 + 0.01 * st.soulsTotal) * hpM;
-    o.atk = (6 + 1.2 * L + fa) * SK.grow(1.012, L - 1) * (1 + a.atk / 100) * trainMult(st.train.atk) * (1 + 0.01 * m.kill.l) * (1 + 0.15 * s.might) * (1 + 0.02 * st.soulsTotal) * c.atkM;
+    o.hp = (75 + 8 * L + fh) * SK.grow(1.012, L - 1) * (1 + a.hp / 100) * trainMult(st.train.hp) * (1 + 0.15 * s.life) * (1 + 0.01 * st.soulsTotal) * hpM * glory;
+    o.atk = (6 + 1.2 * L + fa) * SK.grow(1.012, L - 1) * (1 + a.atk / 100) * trainMult(st.train.atk) * (1 + 0.01 * m.kill.l) * (1 + 0.15 * s.might) * (1 + 0.02 * st.soulsTotal) * c.atkM * glory;
     if (k.colossus) o.atk += o.hp * 0.04;
     if (k.bulwark) o.atk *= 1 + Math.min(75, a.def) / 100;
     o.crit = Math.min(100, a.crit);
@@ -55,9 +95,9 @@
     o.xp = (1 + a.xp / 100) * (1 + 0.1 * s.wisdom); o.raw = a;
     o.dps = o.atk * o.as * (1 + (o.crit / 100) * (o.critd / 100 - 1)) * (k.double ? 1.22 : 1) * (k.archmage ? 0.75 : 1) * (k.gambler ? 1.2 : 1);
     /* odhad včetně schopností; slouží k porovnávání a offline */
-    const mpNeed = S.cls().skills.reduce((x, q) => x + q.mp / (q.cd * o.cdr), 0), up = k.endless ? 1 : Math.min(1, o.mpr / mpNeed);
-    let sk = 0; S.cls().skills.forEach((q, i) => { if (L < B.unlock[i]) return; const cd = q.cd * o.cdr;
-      if (q.t === 'hit') sk += (q.m * o.skill * (q.crit ? o.critd / 100 : 1) + (q.dot || 0) * 4 * o.dot) / cd; else if (q.t === 'dot') sk += q.m * q.s * o.skill * o.dot / cd; else if (q.t === 'summon') sk += q.m * q.s * o.skill / cd; });
+    const mpNeed = SP.reduce((x, q) => x + (q ? q.mp / (q.cd * o.cdr) : 0), 0), up = k.endless || !mpNeed ? 1 : Math.min(1, o.mpr / mpNeed);
+    let sk = S.petDmg(); SP.forEach((q) => { if (!q) return; const cd = q.cd * o.cdr;
+      if (q.t === 'hit') sk += (q.m * (q.hits || 1) * (q.exec ? 1.25 : 1) * o.skill * (q.crit ? o.critd / 100 : 1) + (q.dot || 0) * 4 * o.dot * o.skill) / cd; else if (q.t === 'buff') sk += (((q.b.atk || 0) + (q.b.as || 0) + (q.b.crit || 0) * 0.6 + (q.b.critd || 0) * 0.15) / 100) * o.as * Math.min(1, q.s / cd); else if (q.t === 'dot') sk += q.m * q.s * o.skill * o.dot / cd; else if (q.t === 'summon') sk += q.m * q.s * o.skill / cd; });
     o.power = o.dps + o.atk * sk * up;
     return o;
   };
@@ -74,23 +114,28 @@
   };
 
   /* ---------- nepřátelé a patra ---------- */
+  /* kde se právě bojuje: běžné patro, nebo trhlina se vlastní hloubkou */
+  S.at = () => (R.rift ? SK.RIFT.floor(R.rift.d) : st.floor);
+  S.here = () => { const i = SK.floorInfo(S.at()); if (R.rift) i.zone = (R.rift.d * 3 + 1) % 10; return i; };
   S.need = (f) => (SK.floorInfo(f).type === 'boss' ? 1 : B.perFloor);
   S.goldAt = (f) => B.gold * SK.grow(B.goldGrow, f - 1) * (1 + 0.05 * (f - 1));
-  S.hpAt = (f) => B.mobHp * SK.grow(B.mobHpGrow, f - 1) * (1 + 0.32 * (f - 1) + 0.035 * (f - 1) * (f - 1));
+  S.hpAt = (f) => B.mobHp * SK.grow(B.mobHpGrow, f - 1) * (1 + 0.32 * (f - 1) + 0.05 * (f - 1) * (f - 1));
   S.atkAt = (f) => B.mobAtk * SK.grow(B.mobAtkGrow, f - 1) * (1 + 0.2 * (f - 1));
   S.xpAt = (f) => B.xp * SK.grow(B.xpGrow, f - 1);
   function mkEnemy(kind, n) {
-    const f = st.floor, inf = SK.floorInfo(f), Z = SK.ZONES[inf.zone];
+    const f = S.at(), inf = S.here(), Z = SK.ZONES[inf.zone], rm = R.rift ? SK.riftMod(R.rift.d) : null;
     let hp = S.hpAt(f), atk = S.atkAt(f), gold = S.goldAt(f), xp = S.xpAt(f), def = SK.pick(Z.mobs);
     if (kind === 'mob') { hp *= SK.rnd(0.85, 1.15); if (n > 1) { hp *= 0.8; atk *= 0.7; } }
     if (kind === 'elite') { def = Z.elite; hp *= B.eliteHp; atk *= B.eliteAtk; gold *= 5; xp *= 4; }
     if (kind === 'boss') { def = ['boss', Z.boss]; hp *= B.bossHp; atk *= B.bossAtk; gold *= 15; xp *= 10; }
     if (kind === 'chest') { def = ['chest', 'Prchající truhla|Runaway Chest']; hp *= 2; atk = 0; gold *= 20; }
-    return { id: uid++, kind, art: def[0], zone: inf.zone, name: def[1], hp, max: hp, atk, gold, xp, t: SK.rnd(0.5, 1.4), life: 0, stun: 0, dots: [], def: 0, dodge: 0 };
+    if (rm) { hp *= rm.hp || 1; atk *= rm.atk || 1; }
+    return { id: uid++, kind, art: def[0], zone: inf.zone, name: def[1], hp, max: hp, atk, gold, xp, t: SK.rnd(0.5, 1.4), life: 0, stun: 0, dots: [], def: (rm && rm.def) || 0, dodge: (rm && rm.dodge) || 0, vul: 0, vulT: 0 };
   }
   function spawn() {
-    const inf = SK.floorInfo(st.floor), left = R.need - st.prog;
-    if (inf.type === 'boss') { R.enemies = [mkEnemy('boss', 1)]; R.bossT = B.bossTime; SK.emit('boss', { name: R.enemies[0].name }); }
+    const inf = SK.floorInfo(st.floor), left = R.need - (R.rift ? R.rift.p : st.prog);
+    if (R.rift) { if (left <= 1) { R.enemies = [mkEnemy('elite', 1)]; SK.emit('elite', { name: R.enemies[0].name }); } else { const n = SK.irnd(1, Math.min(3, left - 1)); R.enemies = []; for (let i = 0; i < n; i++) R.enemies.push(mkEnemy('mob', n)); } }
+    else if (inf.type === 'boss') { R.enemies = [mkEnemy('boss', 1)]; R.bossT = B.bossTime; SK.emit('boss', { name: R.enemies[0].name }); }
     else if (inf.type === 'elite' && left <= 1) { R.enemies = [mkEnemy('elite', 1)]; SK.emit('elite', { name: R.enemies[0].name }); }
     else if (Math.random() < 0.012 && st.stats.kills > 30) { R.enemies = [mkEnemy('chest', 1)]; SK.emit('chest'); }
     else if (st.floor > 5 && Math.random() < 0.015) { R.enemies = [mkEnemy('elite', 1)]; SK.emit('elite', { name: R.enemies[0].name }); }
@@ -107,11 +152,11 @@
     SK.emit('floor', { zoneChanged: SK.floorInfo(f).zone !== z }); S.dirty = true;
   }
   S.gotoFloor = function (f) {
-    f = Math.floor(f); if (f < 1 || f > st.maxFloor || f === st.floor || R.dead > 0) return false;
+    f = Math.floor(f); if (f < 1 || f > st.maxFloor || f === st.floor || R.dead > 0 || R.rift) return false;
     if (f < st.floor) st.set.push = false; // hráč se chce vrátit a farmit
     R.retry = 0; goFloor(f); return true;
   };
-  S.setPush = function (on) { st.set.push = on; R.retry = 0; S.dirty = true; if (on && st.floor < st.maxFloor && R.dead <= 0) goFloor(st.floor + 1); };
+  S.setPush = function (on) { st.set.push = on; R.retry = 0; S.dirty = true; if (on && st.floor < st.maxFloor && R.dead <= 0 && !R.rift) goFloor(st.floor + 1); };
   function clearFloor() {
     const f = st.floor, inf = SK.floorInfo(f); track('floor', 1);
     if (f === st.maxFloor) {
@@ -122,10 +167,64 @@
     if (st.set.push && st.floor < st.maxFloor) { if (R.retry > 0) { R.retry--; goFloor(f); } else goFloor(f + 1); } else goFloor(f);
   }
   function defeat(why) {
+    if (R.rift) return endRift(false, why);
     st.stats.deaths++; st.streak = 0; SK.emit('defeat', { why });
     R.enemies = []; R.dead = why === 'time' ? 1 : 2; R.retry = 4; clearFx();
   }
   function clearFx() { R.buffs = []; R.sh = 0; R.minion = null; }
+
+  /* ---------- trhliny ---------- */
+  S.enterRift = function (d) {
+    if (R.rift || R.dead > 0 || d < 1 || d > st.rift.best + 1 || !pay({ key: 1 })) return false;
+    R.rift = { d, p: 0, t: SK.RIFT.time + (SK.riftMod(d).time || 0) }; R.need = SK.RIFT.need; R.enemies = []; R.walk = 1.2; R.bossT = 0; R.hp = stats.hp; R.mp = stats.mp; clearFx();
+    SK.emit('floor', { zoneChanged: true }); SK.emit('riftin', { d }); S.dirty = true; return true;
+  };
+  S.riftReward = (d) => ({ gem: 1 + Math.floor(d / 6), page: 2 + Math.floor(d / 2), dust: 6 + 3 * d, ore: 3 + Math.floor(1.5 * d), ess: Math.floor(d / 3) });
+  function endRift(win, why) {
+    const d = R.rift.d, o = { d, win, why, first: false, got: {} }; if (win) {
+      const w = S.riftReward(d); for (const k of ['page', 'dust', 'ore', 'ess']) if (w[k]) { st[k] += w[k]; o.got[k] = w[k]; }
+      const g = SK.pick(SK.GEM_IDS) + '.' + w.gem; addGem(g, 1); o.gem = g; if (d > st.rift.best) { st.rift.best = d; o.first = true; }
+    } else { const p = Math.floor(R.rift.p / 7); if (p) { st.page += p; o.got.page = p; } }
+    R.rift = null; clearFx(); S.recalc(); R.hp = stats.hp; R.mp = stats.mp; R.dead = 0; goFloor(st.floor, true); SK.emit('floor', { zoneChanged: true }); SK.emit('riftend', o);
+  }
+  S.leaveRift = () => { if (R.rift) endRift(false, 'left'); };
+
+  /* ---------- drahokamy ---------- */
+  function addGem(g, n) { st.gems[g] = (st.gems[g] || 0) + n; if (st.gems[g] <= 0) delete st.gems[g]; S.dirty = true; }
+  S.dropGem = function (from) { let l = 1; const mx = 1 + Math.floor(st.maxFloor / 40); while (l < mx && Math.random() < 0.3) l++; const g = SK.pick(SK.GEM_IDS) + '.' + l; addGem(g, 1); SK.emit('gem', { g, from }); return g; };
+  S.gemList = () => Object.keys(st.gems).sort((a, b) => b.split('.')[1] - a.split('.')[1] || (a < b ? -1 : 1));
+  S.socket = function (sl, g) { if (g && !st.gems[g]) return false; const old = st.sock[sl]; if (g) { addGem(g, -1); st.sock[sl] = g; } else delete st.sock[sl]; if (old) addGem(old, 1); S.recalc(); return true; };
+  S.mergeGems = function () { // tři stejné = jeden o stupeň vyšší
+    let n = 0; for (const id of SK.GEM_IDS) for (let l = 1; l < 200; l++) { const k = id + '.' + l, c = Math.floor((st.gems[k] || 0) / SK.GEM_MERGE); if (c) { addGem(k, -c * SK.GEM_MERGE); addGem(id + '.' + (l + 1), c); n += c; } }
+    st.stats.gems += n; return n;
+  };
+  S.mergeable = () => Object.values(st.gems).some((n) => n >= SK.GEM_MERGE);
+
+  /* ---------- mazlíčci ---------- */
+  S.petTrack = function (z, n) { const a = S.petStar(z); st.pets[z].c += n; const fresh = !a; if (st.pet < 0) st.pet = z; if (S.petStar(z) > a) SK.emit('pet', { z, star: S.petStar(z), fresh }); S.recalc(); };
+  S.usePet = (i) => { if (!st.pets[i].c) return false; st.pet = st.pet === i ? -1 : i; S.recalc(); return true; };
+  function petXp() { const p = st.pets[st.pet]; if (!p) return; p.x++; let up = false; while (p.x >= SK.petNeed(p.l)) { p.x -= SK.petNeed(p.l); p.l++; up = true; } if (up) { S.recalc(); SK.emit('petup', { z: st.pet, l: p.l }); } }
+
+  /* ---------- výpravy ---------- */
+  S.expSlots = () => (st.bestFloor < 8 ? 0 : 1 + (st.bestFloor >= 25 ? 1 : 0) + (st.bestFloor >= 50 ? 1 : 0));
+  S.EXPF = [8, 25, 50];
+  S.expReward = function (k, h) {
+    const m = SK.EXPM[h] * (1 + 0.04 * st.pets.reduce((a, _, i) => a + S.petStar(i), 0)), f = 1 + Math.sqrt(st.bestFloor) / 5, r = (x) => Math.max(1, Math.round(x));
+    return k === 'mine' ? { dust: r(12 * m * f), ore: r(5 * m * f), ess: Math.round(0.6 * m * f) } : k === 'library' ? { page: r(2 * m) } : k === 'vault' ? { gem: r(0.9 * m), key: Math.round(0.4 * m) } : { track: r(0.35 * m) };
+  };
+  S.expGo = function (i, k, h) { if (i >= S.expSlots() || st.exp[i]) return false; st.exp[i] = { k, h, at: Date.now() + SK.EXPH[h] * 3600e3 }; S.dirty = true; return true; };
+  S.expLeft = (i) => { const e = st.exp[i]; return e ? Math.max(0, Math.min(SK.EXPH[e.h] * 3600, (e.at - Date.now()) / 1000)) : 0; };
+  S.expTake = function (i) {
+    const e = st.exp[i]; if (!e || S.expLeft(i) > 0) return null; const w = S.expReward(e.k, e.h), o = {}; st.exp[i] = null;
+    for (const k in w) if (w[k]) { if (k === 'gem') { for (let j = 0; j < w.gem; j++) S.dropGem(); } else if (k === 'track') { const open = Math.min(10, Math.ceil(st.bestFloor / 10)); for (let j = 0; j < w.track; j++) S.petTrack(SK.irnd(0, open - 1), 1); } else st[k] += w[k]; o[k] = w[k]; }
+    S.recalc(); return o;
+  };
+
+  /* ---------- úspěchy ---------- */
+  S.achVal = (k) => ({ kills: st.stats.kills, bosses: st.stats.bosses, floor: st.bestFloor, casts: st.stats.casts, reacts: st.stats.reacts, items: st.stats.items, forged: st.stats.forged, rift: st.rift.best, gems: st.stats.gems, pets: st.pets.reduce((a, _, i) => a + S.petStar(i), 0) }[k]);
+  S.achDone = (k) => S.achVal(k) >= SK.achNeed(k, st.ach[k]);
+  S.achPage = (k) => 1 + Math.floor(st.ach[k] / 3);
+  S.achTake = function (k) { if (!S.achDone(k)) return 0; const p = S.achPage(k); st.ach[k]++; st.page += p; S.recalc(); return p; };
 
   /* ---------- boj ---------- */
   const alive = () => R.enemies.filter((e) => e.hp > 0);
@@ -134,7 +233,7 @@
     const boss = e.kind === 'boss';
     if (boss || e.kind === 'elite') d *= boss ? stats.boss : 1;
     if (stats.k.execute && boss && e.hp < e.max * 0.3) d *= 1.4;
-    d *= 1 - e.def / 100; e.hp -= d; if (d > st.stats.best ) st.stats.best = d;
+    if (e.vulT > 0) d *= 1 + e.vul / 100; d *= 1 - e.def / 100; e.hp -= d; if (d > st.stats.best ) st.stats.best = d;
     if (stats.k.execute && !boss && e.hp > 0 && e.hp < e.max * 0.15) e.hp = 0;
     SK.emit('hit', Object.assign({ e, d }, info)); if (e.hp <= 0) kill(e);
   }
@@ -161,53 +260,73 @@
     if (stats.splash > 0) for (const o of l) if (o !== tg) damage(o, mult * stats.splash, 'splash');
   }
   /* schopnosti se sesílají samy; vypínač na tlačítku jen říká, že se má šetřit mana */
-  S.skillOpen = (i) => st.lvl >= B.unlock[i];
+  S.skillOpen = (i) => !!SP[i];
   S.skillCost = (q) => (stats.k.endless ? 0 : q.mp);
   function wants(q, l) {
     const big = l[0] && l[0].kind !== 'mob' && l[0].kind !== 'chest', hp = R.hp / stats.hp;
+    if (q.hpc && hp < 0.2 + q.hpc / 100) return false; // za zdraví se nesesílá, když by to hrdinu zabilo
+    if (q.w === 1) return !(q.t === 'heal' && hp > 0.98); if (q.w === 2) return big; if (q.w === 3) return hp < 0.5;
     if (q.t === 'heal') return hp < 0.6; if (q.t === 'shield') return hp < 0.75 && R.sh <= 0;
-    if (q.t === 'buff') return big || R.mp > 75 || (q.b.def && hp < 0.6);
+    if (q.t === 'buff') return big || q.b.gold > 0 || R.mp > 75 || (q.b.def && hp < 0.6);
     if (q.t === 'summon') return big || R.mp > 70;
     return !q.heal || q.all || hp < 0.75 || R.mp > 60;
   }
   function cast(i) {
-    const q = S.cls().skills[i], l = alive();
-    R.mp -= S.skillCost(q); R.cd[i] = q.cd * stats.cdr; R.gcd = 0.45; if (stats.k.echo && Math.random() < 0.25) R.cd[i] = 0.5; track('skill', 1); SK.emit('skill', { i, q });
+    const q = SP[i], l = alive(), pw = stats.skill;
+    R.mp -= S.skillCost(q); if (q.hpc) R.hp = Math.max(1, R.hp - stats.hp * q.hpc / 100); st.stats.casts++; R.cd[i] = q.cd * stats.cdr; R.gcd = 0.45; if (stats.k.echo && Math.random() < 0.25) R.cd[i] = 0.5; if (q.re && Math.random() < q.re) R.cd[i] = 0.5; track('skill', 1); SK.emit('skill', { i, q });
     if (q.t === 'hit') {
-      for (const e of q.all ? l : [l[0]]) { if (q.stun) e.stun = q.stun * (e.kind === 'boss' ? 0.5 : 1); if (q.dot) e.dots.push({ d: q.dot * stats.dot * stats.skill, t: 4 }); damage(e, q.m * stats.skill, 'skill', !!q.crit); }
-      if (q.heal) { heal(stats.hp * q.heal / 100); SK.emit('heal', { h: stats.hp * q.heal / 100 }); }
-    } else if (q.t === 'dot') { for (const e of q.all ? l : [l[0]]) e.dots.push({ d: q.m * stats.dot * stats.skill, t: q.s }); }
+      const one = (e) => { if (q.stun) stun(e, q.stun); if (q.dot) e.dots.push({ d: q.dot * stats.dot * pw, t: 4 }); damage(e, q.m * pw * (q.exec && e.hp < e.max * 0.3 ? 2 : 1), 'skill', !!q.crit); };
+      if (q.hits) for (let n = 0; n < q.hits; n++) { const a = l.filter((e) => e.hp > 0); if (!a.length) break; one(SK.pick(a)); } else for (const e of q.all ? l : [l[0]]) one(e);
+    } else if (q.t === 'dot') { for (const e of q.all ? l : [l[0]]) { if (q.stun) stun(e, q.stun); e.dots.push({ d: q.m * stats.dot * pw, t: q.s }); } }
     else if (q.t === 'buff') R.buffs.push({ b: q.b, t: q.s, i });
     else if (q.t === 'shield') { R.sh = stats.hp * q.v / 100; R.shT = q.s; }
     else if (q.t === 'heal') { const h = stats.hp * q.v / 100; heal(h); SK.emit('heal', { h }); }
-    else if (q.t === 'summon') R.minion = { m: q.m * stats.skill, t: q.s };
+    else if (q.t === 'summon') R.minion = { m: q.m * pw, t: q.s };
+    if (q.heal) { const h = stats.hp * q.heal / 100; heal(h); SK.emit('heal', { h }); }
+    spellXp(q.id); react(l.find((e) => e.hp > 0), q.el);
+  }
+  const stun = (e, s) => { e.stun = Math.max(e.stun, s * (e.kind === 'boss' ? 0.5 : 1)); };
+  /* první kouzlo hrdinu nabije živlem, další jiného živlu náboj odpálí */
+  function react(e, el) {
+    if (!e || R.dead > 0) return; const old = R.markT > 0 ? R.mark : null, key = old && old !== el ? SK.reactKey(old, el) : null;
+    if (!key) { R.mark = el; R.markT = 15; return; }
+    R.mark = null; R.markT = 0; const d = SK.REACT[key][1], pw = stats.skill * (S.harmony ? 1 + SK.HARMONY / 100 : 1), first = !st.react[key]++; st.stats.reacts++; track('react', 1);
+    if (first) { st.page += 2; S.dirty = true; } SK.emit('react', { e, key, first });
+    if (d.vul) { e.vul = d.vul; e.vulT = d.s; } if (d.heal) heal(stats.hp * d.heal / 100); if (d.sh) { R.sh = Math.min(stats.hp * 0.6, R.sh + stats.hp * d.sh / 100); R.shT = Math.max(R.shT, 8); }
+    const list = d.all ? alive() : [e]; for (const x of list) { if (d.stun) stun(x, d.stun); if (d.dot) x.dots.push({ d: d.dot * stats.dot * pw, t: d.s }); }
+    if (d.one) damage(e, d.one * pw, 'skill', !!d.crit); if (d.all && !d.dot) for (const x of list) damage(x, d.all * pw, 'skill');
   }
   function autoSkills() {
     if (R.gcd > 0) return; const l = alive(); if (!l.length || l[0].kind === 'chest') return;
-    for (const i of [2, 1, 0]) { const q = S.cls().skills[i]; if (st.set['s' + i] && S.skillOpen(i) && R.cd[i] <= 0 && R.mp >= S.skillCost(q) && wants(q, l)) { cast(i); return; } }
+    for (const i of [3, 2, 1, 0]) { const q = SP[i]; if (q && st.set['s' + i] && R.cd[i] <= 0 && R.mp >= S.skillCost(q) && wants(q, l)) { cast(i); return; } }
   }
   S.streakBonus = () => Math.min(0.5, st.streak * 0.0005);
   function kill(e) {
     st.stats.kills++; st.streak++; if (stats.k.rampage) { R.ramp = Math.min(10, R.ramp + 1); R.rampT = 8; } if (stats.k.reaper) heal(stats.hp * 0.04);
     if (stats.k.epidemic && e.dots.length) for (const o of alive()) o.dots.push(...e.dots.map((q) => ({ d: q.d, t: Math.max(3, q.t) })));
-    const g = e.gold * stats.gold * (1 + S.streakBonus()) * SK.rnd(0.9, 1.1); st.gold += g;
+    const g = e.gold * stats.gold * (1 + buff('gold') / 100) * (1 + S.streakBonus()) * SK.rnd(0.9, 1.1); st.gold += g;
     track('kill', 1); mastery('kill', 1); if (e.kind === 'boss') { st.stats.bosses++; mastery('boss', 1); }
     SK.emit('kill', { e, gold: g }); S.addXp(e.xp * stats.xp);
     const boss = e.kind === 'boss', first = boss && st.floor === st.bestFloor, easy = st.floor < st.maxFloor - 12 ? 0.4 : 1; // na dávno překonaných patrech padá míň
-    let n = Math.random() < B.dropBase * stats.drop * easy ? 1 : 0, w = null;
-    if (e.kind === 'elite') { n = Math.random() < 0.4 * stats.drop * easy ? 1 : 0; w = [58, 36, 5.5, 0.25, 0.01]; }
+    if (typeof e.art === 'number' || boss) { const bk = e.zone + '.' + (boss ? 6 : e.art), was = SK.beastRank(st.beast[bk] || 0, boss), now = SK.beastRank((st.beast[bk] = (st.beast[bk] || 0) + 1), boss); if (now > was) { S.recalc(); SK.emit('beast', { z: e.zone, a: boss ? 6 : e.art, r: now }); } }
+    petXp(); const ch = (p) => Math.random() < p, dr = stats.drop * (1 + buff('drop') / 100);
+    if (e.kind === 'mob' ? ch(0.0035 * easy) : ch(boss ? 0.3 * easy : 0.08 * easy)) S.dropGem(e);
+    if (e.kind === 'elite' && !R.rift && ch(0.3 * easy)) { st.page++; SK.emit('page', { n: 1 }); } if (boss) { const p = first ? 4 : ch(0.5) ? 1 : 0; if (p) { st.page += p; SK.emit('page', { n: p }); } if (first || ch(0.35 * easy)) { st.key++; SK.emit('key', {}); } }
+    if (!R.rift && (boss ? (st.floor === 10 && !st.pets[0].c) || ch(0.12) : e.kind === 'elite' && ch(0.035))) S.petTrack(e.zone, 1);
+    let n = Math.random() < B.dropBase * dr * easy ? 1 : 0, w = null;
+    if (e.kind === 'elite') { n = Math.random() < 0.4 * dr * easy ? 1 : 0; w = [58, 36, 5.5, 0.25, 0.01]; }
     if (e.kind === 'chest') { n = 1; w = [50, 43, 6.6, 0.35, 0.015]; }
     if (boss) { const fresh = st.floor >= st.maxFloor - 10; n = fresh ? 1 : Math.random() < 0.3 * easy ? 1 : 0; if (n && st.rebirths >= 5) n++; w = fresh ? [25, 65, 9.5, 0.5, 0.025] : [72, 25, 2.9, 0.1, 0.005]; }
     for (let i = 0; i < n; i++) S.gain(S.roll({ w, min: first && !i ? 1 : 0 }), e);
-    if (e.kind !== 'chest') st.prog++;
-    if (!alive().length) { if (st.prog >= R.need) clearFloor(); else R.walk = 0.7; }
+    if (R.rift) R.rift.p++; else if (e.kind !== 'chest') st.prog++;
+    if (!alive().length) { if (R.rift ? R.rift.p >= R.need : st.prog >= R.need) R.rift ? endRift(true) : clearFloor(); else R.walk = 0.7; }
   }
   /* Další úroveň stojí stále víc zabití nepřátel stejné síly: 18, 30, 45, 63 … bez stropu. */
   S.xpNeed = (l) => S.xpAt(l) * (12 + 6 * Math.pow(l, 1.55));
   S.addXp = function (x, quiet) {
     st.xp += x; let up = 0;
     while (st.xp >= S.xpNeed(st.lvl) && up < 5000) { st.xp -= S.xpNeed(st.lvl); st.lvl++; up++; }
-    if (!up) return 0; if (st.lvl > st.maxLvl) st.maxLvl = st.lvl;
+    if (!up) return 0; if (st.lvl > st.maxLvl) { st.maxLvl = st.lvl; buildSpells(); }
     S.recalc(); R.hp = stats.hp; R.mp = stats.mp; if (!quiet) SK.emit('level', { lvl: st.lvl }); return up;
   };
   function hurt(e, d) {
@@ -222,7 +341,8 @@
   }
   function step(dt) {
     st.stats.time += dt; st.runTime += dt;
-    for (let i = 0; i < 3; i++) if (R.cd[i] > 0) R.cd[i] -= dt;
+    if (R.markT > 0) R.markT -= dt; const cq = dt * (1 + buff('cd') / 100); for (let i = 0; i < 4; i++) if (R.cd[i] > 0) R.cd[i] -= cq;
+    if (R.rift && (R.rift.t -= dt) <= 0) return endRift(false, 'time');
     if (R.rampT > 0 && (R.rampT -= dt) <= 0) R.ramp = 0; if (R.gcd > 0) R.gcd -= dt; if (R.undyingT > 0) R.undyingT -= dt;
     if (R.shT > 0 && (R.shT -= dt) <= 0) R.sh = 0;
     for (const b of R.buffs) b.t -= dt; if (R.buffs.length) R.buffs = R.buffs.filter((b) => b.t > 0);
@@ -243,8 +363,9 @@
       for (const e of alive()) { if (!e.dots.length) continue; let s = 0; for (const q of e.dots) { s += q.d; q.t -= 0.5; } e.dots = e.dots.filter((q) => q.t > 0); lose(e, stats.atk * s * 0.5 * (1 + buff('atk') / 100), { src: 'dot' }); if (R.walk > 0) return; }
       if (R.minion) { const l = alive(); if (l.length) lose(l[0], stats.atk * R.minion.m * 0.5 * (1 + buff('atk') / 100), { src: 'minion' }); if (R.minion && (R.minion.t -= 0.5) <= 0) R.minion = null; if (R.walk > 0) return; }
     }
+    if (st.pet >= 0 && (R.petT -= dt) <= 0) { R.petT += 1.2; const l = alive(); if (l.length) { SK.emit('petHit', { e: l[0] }); lose(l[0], stats.atk * S.petDmg() * 1.2 * (1 + buff('atk') / 100), { src: 'minion' }); } if (R.walk > 0) return; }
     for (const e of R.enemies) {
-      if (e.hp <= 0) continue; e.life += dt;
+      if (e.hp <= 0) continue; e.life += dt; if (e.vulT > 0) e.vulT -= dt;
       if (e.kind === 'chest') { if (e.life > 12) { e.hp = 0; SK.emit('fled', { e }); R.walk = 0.7; return; } continue; }
       if (e.stun > 0) { e.stun -= dt; continue; }
       e.t -= dt;
@@ -411,10 +532,10 @@
   /* ---------- zakázky ---------- */
   function newContract() {
     let t; const busy = st.contracts.map((c) => c.t); do t = SK.pick(Object.keys(SK.CONTRACT)); while (busy.includes(t));
-    return { t, n: SK.irnd(...SK.CONTRACT[t].n), c: 0, rw: SK.pick(['gold', 'gold', 'dust', 'dust', 'ore']) };
+    return { t, n: SK.irnd(...SK.CONTRACT[t].n), c: 0, rw: SK.pick(['gold', 'gold', 'dust', 'dust', 'ore', 'page', st.bestFloor > 10 ? 'key' : 'page']) };
   }
   const track = (S.track = function (t, n) { for (const c of st.contracts) if (c.t === t && c.c < c.n) { c.c = Math.min(c.n, c.c + n); if (c.c >= c.n) { SK.emit('contract'); S.dirty = true; } } });
-  S.contractReward = (c) => (c.rw === 'gold' ? Math.ceil(S.goldAt(st.maxFloor) * 45 * stats.gold) : Math.ceil((c.rw === 'dust' ? 5 : 2) * (1 + Math.sqrt(st.maxFloor) / 6)));
+  S.contractReward = (c) => (c.rw === 'key' ? 1 : c.rw === 'page' ? 2 : c.rw === 'gold' ? Math.ceil(S.goldAt(st.maxFloor) * 45 * stats.gold) : Math.ceil((c.rw === 'dust' ? 5 : 2) * (1 + Math.sqrt(st.maxFloor) / 6)));
   S.claim = function (i) { const c = st.contracts[i]; if (!c || c.c < c.n) return null; const v = S.contractReward(c); st[c.rw] += v; st.contracts[i] = newContract(); S.dirty = true; SK.emit('claim', { rw: c.rw, v }); return { rw: c.rw, v }; };
 
   /* ---------- prestige ---------- */
@@ -424,7 +545,7 @@
   S.buySoul = function (k) { if (st.soul[k] >= SK.SOUL[k].max || !pay({ souls: S.soulCost(k) })) return false; st.soul[k]++; S.recalc(); return true; };
   S.startFloor = () => Math.max(1, Math.min(1 + 5 * st.soul.path, Math.floor(st.bestFloor / 2)));
   S.rebirth = function () {
-    const g = S.soulGain(); if (!g) return 0;
+    const g = S.soulGain(); if (!g || R.rift) return 0;
     st.souls += g; st.soulsTotal += g; st.rebirths++; st.lvl = 1; st.xp = 0; st.streak = 0; st.runTime = 0; for (const k in st.train) st.train[k] = 0;
     const f = S.startFloor(); st.floor = f; st.maxFloor = f; st.prog = 0; st.set.push = true; st.gold = f > 1 ? S.goldAt(f) * 300 : 0;
     resetRun(); S.recalc(); R.hp = stats.hp; R.need = S.need(f); SK.emit('rebirth', { g }); SK.emit('floor', { zoneChanged: true }); return g;
@@ -442,6 +563,7 @@
     const all = []; for (let i = 0; i < Math.min(o.n, 400); i++) all.push(S.roll({ il: f }));
     all.sort((a, b) => b.r - a.r); o.items = all.slice(0, 10); // nejlepší do batohu, zbytek na suroviny
     all.slice(10).forEach((it) => { const v = S.salvageValue(it); for (const k in v) { o.mats[k] = (o.mats[k] || 0) + v[k]; st[k] += v[k]; } });
+    o.mats.page = Math.floor(kills / 350); st.page += o.mats.page; o.gems = Math.floor(kills * 0.0035); for (let i = 0; i < Math.min(300, o.gems); i++) S.dropGem(); // sbírky rostou i bez dozoru
     st.stats.items += o.n; o.items.forEach((it) => stash(it)); S.recalc(); R.hp = stats.hp; return o;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -5,7 +5,7 @@
   if (!SK.t) SK.t = (x) => String(x).split('|')[0];
   const t = SK.t;
 
-  SK.VERSION = '1.0.1';
+  SK.VERSION = '1.0.2';
   SK.SCHEMA = 2;                       // verze formátu uložené hry (viz save.js)
   SK.SAVE_KEY = 'looper.save';       // localStorage je společný pro celý účet github.io, proto vlastní prefix
 
@@ -54,7 +54,7 @@
     gearGrow: 1.05, dropBase: 0.05, invBase: 40,
     trainCostGrow: 1.13,
     offlineMin: 10, offlineCapH: 8,
-    maxAs: 5, prestigeFloor: 30, unlock: [1, 5, 12]
+    maxAs: 5, prestigeFloor: 30, unlock: [1, 5, 12, 25]
   };
   /* Nekonečná patra: od patra 500 se růst postupně zpomaluje, takže čísla nikdy nepřetečou. */
   SK.soft = (n) => (n <= 500 ? n : 500 * (1 + Math.log(n / 500)));
@@ -92,39 +92,20 @@
   /* číslo ikony v atlasu gfx/abil.webp */
   SK.STATI = { atk: 36, hp: 38, crit: 58, critd: 12, as: 51, def: 61, dodge: 41, ls: 27, regen: 39, skill: 16, cdr: 40, mp: 3, dot: 21, splash: 30, boss: 53, gold: 44, drop: 46, luck: 45, xp: 47 };
 
-  /* ---------- třídy ----------
-     typ schopnosti: hit = zásah, buff, shield = štít, heal, dot = poškození v čase, summon = přisluhovači */
+  /* ---------- třídy (jejich kouzla jsou v content.js) ---------- */
   SK.CLASSES = {
     warrior: { name: 'Válečník|Warrior', col: '#e8865a', cloth: '#7a3a34', weapons: [4, 8, 10, 5, 9, 11], text: 'Tvrdý boj zblízka. Vydrží nejvíc a drtí jednotlivé cíle.|Brutal melee. The toughest class, crushes single targets.',
-      base: { atkM: 1, hpM: 1.2, as: 0.8, crit: 5, def: 10 }, skills: [
-        { i: 30, n: 'Drtivý úder|Crushing Blow', t: 'hit', m: 4, cd: 8, mp: 25, d: '400 % poškození jednomu cíli|400% damage to one target' },
-        { i: 55, n: 'Válečný řev|War Cry', t: 'buff', b: { atk: 40 }, s: 8, cd: 24, mp: 30, d: '+40 % poškození na 8 s|+40% damage for 8 s' },
-        { i: 61, n: 'Železná kůže|Iron Skin', t: 'shield', v: 30, s: 8, cd: 22, mp: 30, d: 'Štít za 30 % zdraví na 8 s|Shield worth 30% health for 8 s' }] },
+      base: { atkM: 1, hpM: 1.2, as: 0.8, crit: 5, def: 10 } },
     paladin: { name: 'Paladin|Paladin', col: '#ffd36a', cloth: '#8a7440', weapons: [10, 5, 16, 11, 17], text: 'Svatý bojovník. Léčí se a skoro nepadne.|Holy knight. Heals himself and hardly ever falls.',
-      base: { atkM: 0.92, hpM: 1.15, as: 0.8, crit: 5, def: 8, regen: 0.4 }, skills: [
-        { i: 64, n: 'Svatý hněv|Holy Wrath', t: 'hit', m: 2.4, all: 1, heal: 8, cd: 8, mp: 25, d: '240 % poškození všem a vyléčí 8 % zdraví|240% damage to all and heals 8% health' },
-        { i: 39, n: 'Požehnání|Blessing', t: 'heal', v: 35, cd: 16, mp: 30, d: 'Vyléčí 35 % zdraví|Heals 35% health' },
-        { i: 37, n: 'Aegis|Aegis', t: 'buff', b: { def: 30, atk: 15 }, s: 8, cd: 24, mp: 30, d: '+30 % obrany a +15 % poškození na 8 s|+30% defense and +15% damage for 8 s' }] },
+      base: { atkM: 0.92, hpM: 1.15, as: 0.8, crit: 5, def: 8, regen: 0.4 } },
     mage: { name: 'Mág|Mage', col: '#7fd0ff', cloth: '#34508a', weapons: [12, 14, 13, 15], text: 'Ničivá kouzla na celou skupinu, ale křehké tělo.|Devastating spells for whole packs, but a fragile body.',
-      base: { atkM: 1.25, hpM: 0.85, as: 0.7, crit: 5, skill: 25 }, skills: [
-        { i: 14, n: 'Ohnivá koule|Fireball', t: 'hit', m: 2.8, all: 1, dot: 0.4, cd: 7, mp: 28, d: '280 % poškození všem a zapálení na 4 s|280% damage to all and burning for 4 s' },
-        { i: 26, n: 'Ledový štít|Ice Shield', t: 'shield', v: 35, s: 8, cd: 20, mp: 25, d: 'Štít za 35 % zdraví na 8 s|Shield worth 35% health for 8 s' },
-        { i: 25, n: 'Přetížení|Overload', t: 'buff', b: { atk: 35, crit: 15 }, s: 8, cd: 26, mp: 35, d: '+35 % poškození a +15 % šance na krit na 8 s|+35% damage and +15% crit chance for 8 s' }] },
+      base: { atkM: 1.25, hpM: 0.85, as: 0.7, crit: 5, skill: 25 } },
     necro: { name: 'Černokněžník|Warlock', col: '#b06aff', cloth: '#2f5a48', weapons: [14, 12, 13, 6], text: 'Mor, kostlivci a vysávání života. Zabíjí pomalu a jistě.|Plague, skeletons and life drain. Kills slowly but surely.',
-      base: { atkM: 1.05, hpM: 0.95, as: 0.72, crit: 5, dot: 25, ls: 0.6 }, skills: [
-        { i: 56, n: 'Mor|Plague', t: 'dot', m: 0.6, s: 6, all: 1, cd: 8, mp: 24, d: '60 % poškození za sekundu všem na 6 s|60% damage per second to all for 6 s' },
-        { i: 27, n: 'Odsátí duše|Soul Drain', t: 'hit', m: 2.6, heal: 18, cd: 12, mp: 26, d: '260 % poškození a vyléčí 18 % zdraví|260% damage and heals 18% health' },
-        { i: 53, n: 'Kostlivci|Skeletons', t: 'summon', m: 0.7, s: 10, cd: 24, mp: 34, d: 'Přisluhovači 10 s způsobují 70 % poškození za sekundu|Minions deal 70% damage per second for 10 s' }] },
+      base: { atkM: 1.05, hpM: 0.95, as: 0.72, crit: 5, dot: 25, ls: 0.6 } },
     rogue: { name: 'Zloděj|Rogue', col: '#ff7a8c', cloth: '#4a3066', weapons: [6, 18, 7, 19, 4], text: 'Rychlé dýky, kritické zásahy a úhyby.|Fast daggers, critical hits and dodging.',
-      base: { atkM: 0.92, hpM: 0.92, as: 1.05, crit: 11, dodge: 6 }, skills: [
-        { i: 0, n: 'Bodnutí|Backstab', t: 'hit', m: 2.6, crit: 1, cd: 7, mp: 24, d: '260 % poškození, vždy kritické|260% damage, always critical' },
-        { i: 3, n: 'Jedové ostří|Poison Blade', t: 'dot', m: 0.55, s: 7, cd: 11, mp: 22, d: '55 % poškození za sekundu na 7 s|55% damage per second for 7 s' },
-        { i: 62, n: 'Stínový krok|Shadowstep', t: 'buff', b: { as: 40, dodge: 20 }, s: 7, cd: 24, mp: 30, d: '+40 % rychlosti a +20 % úhybu na 7 s|+40% speed and +20% dodge for 7 s' }] },
+      base: { atkM: 0.92, hpM: 0.92, as: 1.05, crit: 11, dodge: 6 } },
     hunter: { name: 'Lovec|Hunter', col: '#a8d86a', cloth: '#4f6434', weapons: [0, 2, 1, 3], text: 'Střílí zdálky, kosí skupiny a nosí víc kořisti.|Shoots from afar, mows down packs and finds more loot.',
-      base: { atkM: 0.96, hpM: 0.95, as: 0.95, crit: 8, drop: 10 }, skills: [
-        { i: 29, n: 'Déšť šípů|Arrow Rain', t: 'hit', m: 2.2, all: 1, cd: 7, mp: 24, d: '220 % poškození všem|220% damage to all' },
-        { i: 58, n: 'Sokolí oko|Hawk Eye', t: 'buff', b: { crit: 25, critd: 30 }, s: 8, cd: 24, mp: 30, d: '+25 % šance a +30 % síly kritu na 8 s|+25% crit chance and +30% crit damage for 8 s' },
-        { i: 20, n: 'Past|Trap', t: 'hit', m: 2, stun: 2.5, cd: 14, mp: 24, d: '200 % poškození a omráčení na 2,5 s|200% damage and stuns for 2.5 s' }] }
+      base: { atkM: 0.96, hpM: 0.95, as: 0.95, crit: 8, drop: 10 } }
   };
   SK.CLS = Object.keys(SK.CLASSES);
   SK.LOOK = {
@@ -207,7 +188,7 @@
     kill: { text: (n) => t(`Zabij ${n} nepřátel|Slay ${n} enemies`), n: [60, 160] }, crit: { text: (n) => t(`Zasaď ${n} kritů|Land ${n} crits`), n: [20, 60] },
     loot: { text: (n) => t(`Najdi předměty: ${n}|Find items: ${n}`), n: [2, 6] }, salvage: { text: (n) => t(`Rozlož předměty: ${n}|Salvage items: ${n}`), n: [3, 8] },
     forge: { text: (n) => t(`Udeř ${n}× do kovadliny|Strike the anvil ${n}×`), n: [1, 4] }, train: { text: (n) => t(`Trénuj ${n}×|Train ${n}×`), n: [4, 12] },
-    floor: { text: (n) => t(`Vyčisti patra: ${n}|Clear floors: ${n}`), n: [2, 5] }, skill: { text: (n) => t(`Sešli schopnosti: ${n}|Cast abilities: ${n}`), n: [25, 60] }
+    floor: { text: (n) => t(`Vyčisti patra: ${n}|Clear floors: ${n}`), n: [2, 5] }, skill: { text: (n) => t(`Sešli kouzla: ${n}|Cast spells: ${n}`), n: [25, 60] }, react: { text: (n) => t(`Vyvolej reakce: ${n}|Trigger reactions: ${n}`), n: [8, 25] }
   };
 
   if (typeof module !== 'undefined') module.exports = SK;

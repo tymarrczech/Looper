@@ -6,7 +6,7 @@
   let cv, ctx, W = 0, H = 0, P = 1, dpr = 1, gy = 0, hz = 0, t = 0, zone = -1, sky = null, vign = null, scroll = 0, walkV = 0, still = false;
   let shake = 0, flash = 0, flashCol = '#fff', fade = 0, banner = null, critT = -9;
   const parts = [], nums = [], drops = [], slashes = [], amb = [], dying = [], shots = [], words = [], labels = [], views = new Map();
-  const H0 = { swing: 9, hurt: 9, dead: 0, burst: 9, level: 9, cast: 9 };
+  const H0 = { pet: 9, swing: 9, hurt: 9, dead: 0, burst: 9, level: 9, cast: 9 };
   const tmp = X.cv(4, 4), tx = tmp.getContext('2d');
 
   /* ---------- postava ---------- */
@@ -149,7 +149,12 @@
     });
     on('fled', ({ e }) => { const v = views.get(e.id); if (v) { v.flee = 0.01; dying.push(v); views.delete(e.id); } say(t_('Truhla utekla|The chest got away'), '#c3ccce'); });
     on('loot', ({ it, from }) => { const x = from && views.has(from.id) ? views.get(from.id).x : lastX || W * 0.7; drops.push({ it, x, y: gy - 60 * P, vx: SK.rnd(-50, 50), vy: -240, l: 0, wait: it.r >= 3 ? 1.9 : it.r === 2 ? 1.3 : 0.8 }); if (drops.length > 40) drops.shift(); if (it.r >= 3) { bump(6); flashIt(SK.RAR[it.r].col, 0.35); } SK.audio.play('drop' + it.r); });
-    on('skill', ({ q }) => { const c = S.cls().col; H0.swing = 0; say(t_(q.n), c); if (q.t === 'hit') { H0.burst = 0; H0.bc = c; bump(3); spray(W * 0.6, gy - 80 * P, 16, [c, '#ffffff'], 300, { g: 0, k: 'star' }); } else { H0.cast = 0; H0.cc = c; } SK.audio.play({ hit: 'burst', dot: 'dot', shield: 'heal', buff: 'rage', heal: 'heal', summon: 'dot' }[q.t]); });
+    on('skill', ({ q }) => { const c = SK.EL[q.el].col; H0.swing = 0; say(t_(q.n), c); if (q.t === 'hit') { H0.burst = 0; H0.bc = c; bump(3); spray(W * 0.6, gy - 80 * P, 16, [c, '#ffffff'], 300, { g: 0, k: 'star' }); } else { H0.cast = 0; H0.cc = c; } SK.audio.play({ hit: 'burst', dot: 'dot', shield: 'heal', buff: 'rage', heal: 'heal', summon: 'dot' }[q.t]); });
+    on('react', ({ e, key }) => { const c = SK.EL[key.split('+')[0]].col, c2 = SK.EL[key.split('+')[1]].col, v = vpos(e), y = midY(v); word(t_(SK.REACT[key][0]) + '!', SK.clamp(v.x, 80, W - 80), top(v) - 14, c2); spray(v.x, y, 26, [c, c2, '#ffffff'], 320, { g: 60, k: 'star', life: 1.3 }); H0.react = { l: 0, x: v.x, y, c, c2 }; bump(4); });
+    on('petHit', () => { H0.pet = 0; });
+    const got = (txt, c) => word(txt, lastX || W * 0.7, gy - 60 * P, c);
+    on('gem', ({ g }) => { got('+ ' + t_(SK.GEMS[g.split('.')[0]].n), '#d8c8ff'); SK.audio.play('drop1'); }); on('page', ({ n }) => got('+' + n + ' ' + t_('stránka|page'), '#ffe9b0')); on('key', () => { got('+1 ' + t_('klíč|key'), '#d0a8ff'); SK.audio.play('drop2'); });
+    on('riftin', ({ d }) => { banner = { a: t_('Trhlina|Rift') + ' ' + d, b: t_(SK.riftMod(d).d), l: 0, m: 1.9 }; flashIt('#c78aff', 0.8); SK.audio.play('boss'); }); on('riftend', ({ win }) => { flashIt(win ? '#ffe08a' : '#c78aff', 0.6); });
     on('miss', ({ e }) => { const v = vpos(e); word(t_('Úhyb|Dodge'), v.x, top(v), '#c3ccce'); }); on('dodge', () => word(t_('Úhyb|Dodge'), hx(), gy - 230 * P, '#9fe8ff'));
     on('heal', ({ h }) => { num('+' + SK.fmt(h), hx(), gy - 220 * P, 18, '#8ff07a'); for (let i = 0; i < 14; i++) part({ x: hx() + SK.rnd(-50, 50) * P, y: gy - SK.rnd(0, 90) * P, vx: 0, vy: SK.rnd(-120, -50), g: 0, l: 0, m: 0.8, s: 6 * P * 2, c: '#8fffa8', k: 'star' }); });
     on('undying', () => { flashIt('#8ff07a', 0.4); say(t_('Druhá smrt!|Second Death!'), '#8fffa8'); });
@@ -181,7 +186,7 @@
   }
   V.frame = function (dt) {
     if (!cv.offsetParent) return; if (!W) { resize(); if (!W) return; }
-    const st = S.st, R = S.R, inf = SK.floorInfo(st.floor), z = inf.zone, rt = dt; dt *= st.set.speed; t += dt; // rt = skutečný čas pro nápisy a otřesy
+    const st = S.st, R = S.R, inf = S.here(), z = inf.zone, rt = dt; dt *= st.set.speed; t += dt; // rt = skutečný čas pro nápisy a otřesy
     if (z !== zone) { zone = z; sky = null; amb.length = 0; X.zone(z); if (st.maxFloor >= st.floor) X.zone((z + 1) % SK.ZONES.length); }
     if (!sky) sky = buildSky(Math.ceil(W), Math.ceil(H * 0.7), z);
     const q = D.bg[z];
@@ -196,16 +201,19 @@
       tiles(ctx, IM['gr' + z], 0.95, hz, gs); const g = ctx.createLinearGradient(0, hz, 0, hz + H * 0.1), fg = SKY[z][2]; g.addColorStop(0, fg + 'cc'); g.addColorStop(1, fg + '00'); ctx.fillStyle = g; ctx.fillRect(0, hz - 1, W, H * 0.1);
       tiles(ctx, IM['mid' + z], 0.62, hz - 384 * ms + 6, ms, 60);
     }
+    if (R.rift) { ctx.globalAlpha = 0.26 + 0.05 * Math.sin(t * 1.6); ctx.fillStyle = '#7a2ad0'; ctx.fillRect(-20, -20, W + 40, H + 40); ctx.globalAlpha = 1; }
     /* částice prostředí */
     const am = AMB[q.amb[0]] || AMB.dust, want = st.set.fx ? 24 : 8; while (amb.length < want) amb.push({ x: Math.random() * W, y: Math.random() * gy, a: Math.random() * 6, s: SK.rnd(0.5, 1.3), c: SK.pick(q.amb[1]) });
     for (const p of amb) { p.a += dt; p.x += (am[0] + Math.sin(p.a * 1.3) * 10 - walkV * 70) * dt * p.s; p.y += (am[1] + Math.cos(p.a) * 5) * dt * p.s; if (p.x < -6) p.x = W + 5; if (p.x > W + 6) p.x = -5; if (p.y > gy) p.y = -4; if (p.y < -5) p.y = gy; if (q.amb[2]) glow(ctx, p.x, p.y, 7 * p.s, p.c, 0.5 + 0.4 * Math.sin(p.a * 2)); else { ctx.globalAlpha = 0.65; ctx.fillStyle = p.c; ctx.beginPath(); ctx.ellipse(p.x, p.y, 2.6 * p.s, 1.6 * p.s, p.a, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } }
 
     /* hrdina */
-    H0.swing += dt * Math.max(1, S.stats.as * 0.9); H0.hurt += dt; H0.burst += dt; H0.level += dt; H0.cast += dt;
+    H0.swing += dt * Math.max(1, S.stats.as * 0.9); H0.hurt += dt; H0.burst += dt; H0.level += dt; H0.cast += dt; H0.pet += dt;
     const hx = W * 0.24, col = S.cls().col; if (R.dead > 0) H0.dead += dt; else H0.dead = 0; const fall = Math.min(1, H0.dead / 0.35), rg = V.ranged(st.eq), sw = H0.swing < 0.34 ? H0.swing / 0.34 : 1;
     shadow(hx, 52 * P); if (R.buffs.length) { glow(ctx, hx, gy - 95 * P, 150 * P, col, 0.45 + 0.1 * Math.sin(t * 6)); if (Math.random() < 0.4) part({ x: hx + SK.rnd(-45, 45) * P, y: gy - SK.rnd(0, 90) * P, vx: 0, vy: -90, g: 0, l: 0, m: 0.5, s: 9 * P, c: col, k: 'star' }); }
     const best = SK.SLOTS.reduce((a, s) => Math.max(a, st.eq[s] ? st.eq[s].r : 0), 0); if (best >= 3) glow(ctx, hx, gy - 95 * P, 135 * P, SK.RAR[best].col, 0.2);
     if (R.minion) for (let i = 0; i < 2; i++) { const m = D.misc['minion.' + (Math.floor(t * 7 + i * 3) % 6)]; sprite(IM.misc, m, hx + (i ? 74 : -66) * P, gy + (i ? 10 : -6) * P, P * 0.95, -1, 1, 0, 0, 0.92); }
+    if (st.pet >= 0 && IM.mini) { const p = SK.PETS[st.pet], c = 104, k = P * 0.62, lu = H0.pet < 0.3 ? Math.sin((H0.pet / 0.3) * Math.PI) * 26 * P : 0, x = hx - 78 * P + lu, y = gy + 12 * P - Math.abs(Math.sin(t * (walkV > 0.3 ? 9 : 2.6))) * (walkV > 0.3 ? 9 : 3) * P; shadow(x, 26 * P); ctx.save(); ctx.translate(x, y); ctx.scale(-k, k); ctx.drawImage(IM.mini, p.a * c, st.pet * c, c, c, -c / 2, -c + 3, c, c); ctx.restore(); }
+    if (R.markT > 0) for (let i = 0; i < 2; i++) glow(ctx, hx + Math.cos(t * 3.4 + i * 3.14) * 62 * P, gy - 95 * P + Math.sin(t * 3.4 + i * 3.14) * 20 * P, 15 * P + 3, SK.EL[R.mark].col, 1);
     const lunge = !rg && sw < 1 ? Math.sin(sw * Math.PI) * 30 * P : 0;
     person(ctx, st.ch, st.eq, hx + lunge - (H0.hurt < 0.12 ? 7 * P : 0), gy, P, 1, { swing: sw, walk: walkV, gait: H0.gait, t, aim: views.size > 0 && R.walk <= 0, white: H0.hurt < 0.06 ? 0.4 : 0, fall });
     if (R.sh > 0) { ctx.globalAlpha = 0.2 + 0.08 * Math.sin(t * 5); ctx.fillStyle = '#8fd0ff'; ctx.beginPath(); ctx.ellipse(hx, gy - 98 * P, 88 * P, 122 * P, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 0.85; ctx.lineWidth = 4 * P; ctx.strokeStyle = '#d8f0ff'; ctx.stroke(); ctx.globalAlpha = 1; }
@@ -226,6 +234,7 @@
       if (!v.boss) { const bw = SK.clamp(v.w * 0.75, 38, 74), bx = v.x - bw / 2, by = Math.max(26, top(v) - 12), bh = v.el ? 7 : 6; ctx.fillStyle = '#141030'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx - 1.5, by - 1.5, bw + 3, bh + 3, 4) : ctx.rect(bx - 1.5, by - 1.5, bw + 3, bh + 3); ctx.fill(); ctx.fillStyle = '#ffe9d0'; ctx.fillRect(bx, by, bw * v.shown, bh); ctx.fillStyle = v.el ? '#ffab3a' : '#f0515c'; ctx.fillRect(bx, by, bw * f, bh); ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(bx, by, bw * f, 2); }
     });
 
+    if (H0.react) { const q = H0.react, k = (q.l += dt) / 0.45; if (k >= 1) H0.react = null; else { ctx.globalAlpha = 1 - k; ctx.lineWidth = 14 * P * (1 - k); ctx.strokeStyle = q.c; ctx.beginPath(); ctx.arc(q.x, q.y, 120 * P * k, 0, 7); ctx.stroke(); ctx.strokeStyle = q.c2; ctx.beginPath(); ctx.arc(q.x, q.y, 78 * P * k, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
     /* kořist */
     for (let i = drops.length - 1; i >= 0; i--) {
       const o = drops[i]; o.l += dt;

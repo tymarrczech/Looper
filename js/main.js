@@ -3,6 +3,12 @@
   'use strict';
   const SK = G.SK, S = SK.sys, U = SK.ui, V = SK.view, M = SK.menu, t = SK.t;
   document.documentElement.lang = SK.lang();
+  /* iPhone, hra přidaná na plochu: systém hlásí stránku nižší o stavový řádek a horní okraj rozmazává */
+  if (navigator.standalone === true) {
+    const root = document.documentElement; root.classList.add('ios');
+    const size = () => { const land = innerWidth > innerHeight, full = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height), gap = full - innerHeight; root.style.setProperty('--vh', (gap > 0 && gap < 90 ? full : innerHeight) + 'px'); };
+    size(); addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 300)); addEventListener('pageshow', size);
+  }
   let run = false, prev = performance.now(), saveT = 0, hidden = 0, reported = false;
 
   U.play = function (st) { // první spuštění i výměna stavu za běhu

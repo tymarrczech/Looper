@@ -4,7 +4,7 @@
   const SK = G.SK, D = G.GFX, X = (SK.gfx = {});
   const IM = (X.im = {}), wait = {};
   X.img = (n) => wait[n] || (wait[n] = new Promise((ok) => { const i = new Image(); i.onload = () => { IM[n] = i; ok(i); }; i.onerror = () => { delete wait[n]; ok(null); }; i.src = 'gfx/' + n + '.webp'; }));
-  X.core = ['body', 'helm', 'armor', 'gloves', 'boots', 'amulet', 'cape', 'weapon', 'icons', 'abil', 'misc'];
+  X.core = ['body', 'helm', 'armor', 'gloves', 'boots', 'amulet', 'cape', 'weapon', 'icons', 'abil', 'misc', 'mini'];
   X.loadCore = function (cb) { let d = 0; return Promise.all(X.core.map((n) => X.img(n).then((i) => { d++; if (cb) cb(d / X.core.length); if (!i) throw new Error(n); }))); };
   X.zone = (z) => Promise.all(['en', 'boss', 'far', 'mid', 'gr'].map((n) => X.img(n + z)));
   X.zoneReady = (z) => ['en', 'boss', 'far', 'mid', 'gr'].every((n) => IM[n + z]);

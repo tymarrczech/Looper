@@ -14,6 +14,11 @@
     return { name: Save.cleanName(c.name) || 'Hero', cls: SK.CLS.includes(c.cls) ? c.cls : 'warrior', skin: int(c.skin, 0, SK.LOOK.skin.length - 1, 0), hair: int(c.hair, 0, SK.LOOK.hair.length - 1, 0), hc: int(c.hc, 0, SK.LOOK.hc.length - 1, 0) };
   };
 
+  /* kniha kouzel: sp = naučená kouzla s úrovní, sets = tři sestavy po čtyřech místech { id, m: [úpravy], w: kdy sesílat } */
+  Save.freshBook = function (cls) {
+    const own = SK.ownSpells(cls), sp = {}; own.forEach((k) => (sp[k] = { l: 1, x: 0 }));
+    return { sp, cur: 0, sets: [0, 1, 2].map(() => [0, 1, 2, 3].map((i) => (own[i] ? { id: own[i], m: [null, null], w: 0 } : null))) };
+  };
   Save.fresh = function (ch) {
     const zero = (o) => Object.keys(o).reduce((a, k) => ((a[k] = 0), a), {});
     const mastery = {}; for (const k in SK.MASTERY) mastery[k] = { l: 0, x: 0 };
@@ -27,8 +32,10 @@
       floor: 1, maxFloor: 1, bestFloor: 1, prog: 0, streak: 0, runTime: 0,
       train: zero(SK.TRAIN), tree: [], inf: {}, treeV: SK.tree.V, mastery, soul: zero(SK.SOUL),
       eq, inv: [], nextId: 2, craftPity: 0, contracts: [],
-      stats: { kills: 0, items: 0, bosses: 0, deaths: 0, time: 0, best: 0, forged: 0 },
-      set: { push: true, sfx: true, vol: 0.6, shake: true, fx: true, filter: -1, autoEquip: false, autoTrain: false, s0: true, s1: true, s2: true, protect: false, buy: 1, speed: 1 }
+      page: 0, key: 0, book: Save.freshBook(ch.cls), react: zero(SK.REACT), gems: {}, sock: {}, pets: SK.PETS.map(() => ({ c: 0, l: 1, x: 0 })), pet: -1,
+      exp: [null, null, null], rift: { best: 0 }, beast: {}, ach: zero(SK.ACH),
+      stats: { kills: 0, items: 0, bosses: 0, deaths: 0, time: 0, best: 0, forged: 0, casts: 0, reacts: 0, gems: 0 },
+      set: { push: true, sfx: true, vol: 0.6, shake: true, fx: true, filter: -1, autoEquip: false, autoTrain: false, s0: true, s1: true, s2: true, s3: true, protect: false, buy: 1, speed: 1 }
     };
   };
 
@@ -80,7 +87,7 @@
     let id = 1; for (const sl of SK.SLOTS) if (s.eq[sl]) s.eq[sl].id = id++;
     s.inv.forEach((i) => (i.id = id++)); s.nextId = id;
     s.contracts = (Array.isArray(d.contracts) ? d.contracts : []).filter((c) => c && Object.prototype.hasOwnProperty.call(SK.CONTRACT, c.t))
-      .slice(0, 3).map((c) => ({ t: c.t, n: int(c.n, 1, 1e4, 10), c: int(c.c, 0, 1e4, 0), rw: ['gold', 'dust', 'ore'].includes(c.rw) ? c.rw : 'gold' }));
+      .slice(0, 3).map((c) => ({ t: c.t, n: int(c.n, 1, 1e4, 10), c: int(c.c, 0, 1e4, 0), rw: ['gold', 'dust', 'ore', 'page', 'key'].includes(c.rw) ? c.rw : 'gold' }));
     ['xp', 'gold', 'dust', 'ore', 'ess', 'rune', 'souls', 'soulsTotal', 'streak', 'prog', 'craftPity', 'rebirths', 'runTime'].forEach((k) => (s[k] = Math.max(0, s[k])));
     s.rebirths = Math.floor(s.rebirths);
     s.lvl = int(s.lvl, 1, 1e9, 1); s.maxLvl = Math.max(s.lvl, int(s.maxLvl, 1, 1e9, 1));
@@ -97,11 +104,37 @@
     const used = own.size + Object.values(s.inf).reduce((a, b) => a + b, 0), all = new Set([...own, ...Object.keys(s.inf).map(Number)]);
     if (used > Save.points(s) || !T.connected(all, start)) { own = new Set(); s.inf = {}; }
     s.tree = [...own];
+    extras(s, d);
     s.set.vol = SK.clamp(s.set.vol, 0, 1); s.set.filter = int(s.set.filter, -1, 2, -1);
     if (![1, 10, 0].includes(s.set.buy)) s.set.buy = 1;
     s.set.speed = int(s.set.speed, 1, 3, 1);
     return s;
   };
+  /* obsah od verze 1.0.2: starší uložené hry ho nemají, dostanou výchozí stav */
+  function extras(s, d) {
+    const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), big = (v) => int(v, 0, 1e12, 0);
+    s.page = Math.floor(Math.max(0, s.page)); s.key = Math.floor(Math.max(0, s.key));
+    const b = obj(d.book), sp = obj(b.sp);
+    for (const k of SK.SPELL_IDS) if (Object.prototype.hasOwnProperty.call(sp, k)) s.book.sp[k] = { l: int(obj(sp[k]).l, 1, 1e4, 1), x: Math.max(0, +obj(sp[k]).x || 0) };
+    s.book.cur = int(b.cur, 0, 2, 0);
+    if (Array.isArray(b.sets)) s.book.sets = s.book.sets.map((def, n) => {
+      if (!Array.isArray(b.sets[n])) return def; const seen = [];
+      return [0, 1, 2, 3].map((i) => {
+        const q = b.sets[n][i]; if (!q || !s.book.sp[q.id] || seen.includes(q.id)) return null; seen.push(q.id); const l = s.book.sp[q.id].l, m = Array.isArray(q.m) ? q.m : [];
+        const a = SK.MOD_AT.map((at, j) => (l >= at && typeof m[j] === 'string' && SK.modFits(q.id, m[j]) ? m[j] : null)); if (a[1] === a[0]) a[1] = null;
+        return { id: q.id, m: a, w: int(q.w, 0, SK.WHEN.length - 1, 0) };
+      });
+    });
+    for (const o of [s.react, s.ach]) for (const k in o) o[k] = big(o[k]);
+    s.gems = {}; const gm = (k) => { const [a, l] = String(k).split('.'); return SK.GEM_IDS.includes(a) && /^[1-9]\d{0,2}$/.test(l || ''); };
+    for (const k in obj(d.gems)) if (gm(k) && big(d.gems[k])) s.gems[k] = big(d.gems[k]);
+    s.sock = {}; for (const sl of SK.SLOTS) { const g = obj(d.sock)[sl]; if (gm(g)) s.sock[sl] = g; }
+    if (Array.isArray(d.pets)) s.pets = s.pets.map((p, i) => { const q = obj(d.pets[i]); return { c: int(q.c, 0, 1e6, 0), l: int(q.l, 1, 1e4, 1), x: Math.max(0, +q.x || 0) }; });
+    s.pet = int(d.pet, -1, SK.PETS.length - 1, -1); if (s.pet >= 0 && !s.pets[s.pet].c) s.pet = -1;
+    s.exp = [0, 1, 2].map((i) => { const e = Array.isArray(d.exp) ? d.exp[i] : null; return e && SK.EXP[e.k] && typeof e.at === 'number' && isFinite(e.at) ? { k: e.k, h: int(e.h, 0, 2, 0), at: Math.min(e.at, Date.now() + SK.EXPH[int(e.h, 0, 2, 0)] * 3600e3) } : null; }); // posunuté hodiny výpravu nezaseknou
+    s.rift = { best: int(obj(d.rift).best, 0, 1e6, 0) };
+    s.beast = {}; for (let z = 0; z < 10; z++) for (let a = 0; a < 7; a++) { const n = big(obj(d.beast)[z + '.' + a]); if (n) s.beast[z + '.' + a] = n; }
+  }
   Save.points = (s) => s.maxLvl - 1 + Math.floor((s.bestFloor - 1) / 10) + 2 * s.rebirths;
 
   const store = () => { try { return G.localStorage || null; } catch (e) { return null; } };
